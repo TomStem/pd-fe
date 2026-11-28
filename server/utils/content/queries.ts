@@ -3,7 +3,7 @@ import type {
   BottlerRef, BrandDetail, BrandRef, BrandView, CompanyRef, CompanyView, CountryDetail, CountryRef, CountryView, DistilleryBrand, DistilleryDetail, DistilleryRef, DistilleryView, HomeData, RegionDetail, RegionRef,
   RegionView, TastingView, TripView, WhiskyDetail, WhiskyView,
 } from '#shared/types/views';
-import { isUpcoming } from '../../../shared/utils/events';
+import { isUpcoming } from '#shared/utils/events';
 
 const isDefined = <T>(value: T | undefined): value is T => value !== undefined;
 const collator = new Intl.Collator('en', { sensitivity: 'base' });

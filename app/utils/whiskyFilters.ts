@@ -1,5 +1,5 @@
 import { byFixedOrder, facetValue, texts, type FacetValue, type FilterGroup } from './facetFilters';
-import { htmlToText } from '../../shared/utils/htmlText';
+import { htmlToText } from '#shared/utils/htmlText';
 import { addedSorts, isAddedSort, sortByAdded } from './sorting';
 import { caskLabel } from './whiskyLabels';
 

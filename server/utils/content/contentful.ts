@@ -4,7 +4,7 @@ import { BLOCKS, type Document } from '@contentful/rich-text-types';
 import type {
   Bottler, Brand, Company, ContentStore, Country, Distillery, Region, Review, Seo, Tasting, Trip, TripDay, Whisky,
 } from '#shared/types/content';
-import { toClubInstant } from '../../../shared/utils/clubTime';
+import { toClubInstant } from '#shared/utils/clubTime';
 import { flagForCountry } from './flags';
 import { slugify, teaser } from './text';
 

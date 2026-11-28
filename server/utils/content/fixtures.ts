@@ -9,8 +9,8 @@ import reviews from '../../../content/fixtures/reviews.json';
 import tastings from '../../../content/fixtures/tastings.json';
 import trips from '../../../content/fixtures/trips.json';
 import type { Bottler, Brand, Company, ContentStore, Country, Distillery, Region, Review, Tasting, Trip, Whisky } from '#shared/types/content';
-import { htmlToText } from '../../../shared/utils/htmlText';
-import { toClubInstant } from '../../../shared/utils/clubTime';
+import { htmlToText } from '#shared/utils/htmlText';
+import { toClubInstant } from '#shared/utils/clubTime';
 import { plainTextToHtml, teaser } from './text';
 
 type RawTasting = (typeof tastings)[number] & { report?: string };

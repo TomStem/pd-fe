@@ -2,8 +2,9 @@ import { createClient } from 'contentful';
 import { documentToHtmlString } from '@contentful/rich-text-html-renderer';
 import { BLOCKS, type Document } from '@contentful/rich-text-types';
 import type {
-  ContentStore, Country, Distillery, Region, Review, Seo, Tasting, Trip, TripDay, Whisky,
+  Bottler, Brand, Company, ContentStore, Country, Distillery, Region, Review, Seo, Tasting, Trip, TripDay, Whisky,
 } from '#shared/types/content';
+import { toClubInstant } from '../../../shared/utils/clubTime';
 import { flagForCountry } from './flags';
 import { slugify, teaser } from './text';
 
@@ -21,7 +22,8 @@ interface Entry {
   fields: Fields;
 }
 
-const CONTENT_TYPES = ['countries', 'regions', 'distilleries', 'whiskies', 'reviews', 'tastings', 'trips'] as const;
+/** Content type ids as in Contentful: note `company` is singular. */
+const CONTENT_TYPES = ['company', 'brands', 'bottlers', 'countries', 'regions', 'distilleries', 'whiskies', 'reviews', 'tastings', 'trips'] as const;
 
 type ContentType = (typeof CONTENT_TYPES)[number];
 export type RawContent = Record<ContentType, Entry[]>;
@@ -74,7 +76,9 @@ function itinerary(value: unknown): TripDay[] {
   }));
 }
 
-/** Countries, distilleries, whiskies, tastings and trips are named `name`; regions `regionName`. */
+const uniq = <T>(items: T[]) => [...new Set(items)];
+
+/** Everything is named `name`; regions used to be `regionName` (the fallback). */
 const nameOf = (f: Fields) => optionalText(f.name) ?? optionalText(f.regionName);
 
 /**
@@ -113,6 +117,28 @@ const mapCountry = (f: Fields, slug: string): Country => {
   };
 };
 
+const mapCompany = (f: Fields, slug: string): Company => ({
+  slug,
+  name: nameOf(f)!,
+  logo: assetUrl(f.logo),
+  website: optionalText(f.website),
+  founded: optionalNumber(f.founded),
+  description: html(f.description),
+});
+
+/** Brands and bottlers share their shape. */
+const mapMaker = (f: Fields, slug: string, addedAt: string | undefined, slugOf: SlugOf, companySlugOf: SlugOf): Brand & Bottler => ({
+  slug,
+  addedAt,
+  name: nameOf(f)!,
+  logo: assetUrl(f.logo),
+  countrySlug: slugOf(f.country),
+  companySlug: companySlugOf(f.company),
+  description: html(f.description),
+  website: optionalText(f.website),
+  founded: optionalNumber(f.founded),
+});
+
 const mapRegion = (f: Fields, slug: string, slugOf: SlugOf): Region => ({
   ...seo(f),
   slug,
@@ -124,11 +150,13 @@ const mapRegion = (f: Fields, slug: string, slugOf: SlugOf): Region => ({
   image: assetUrl(f.image),
 });
 
-const mapDistillery = (f: Fields, slug: string, slugOf: SlugOf): Distillery => {
+const mapDistillery = (f: Fields, slug: string, addedAt: string | undefined, slugOf: SlugOf, companySlugOf: SlugOf): Distillery => {
   const { lat, lon } = (f.location ?? {}) as { lat?: unknown; lon?: unknown };
+  const photos = assetUrls(f.images);
   return {
     ...seo(f),
     slug,
+    addedAt,
     name: nameOf(f)!,
     countrySlug: slugOf(f.country),
     regionSlug: slugOf(f.region),
@@ -138,25 +166,36 @@ const mapDistillery = (f: Fields, slug: string, slugOf: SlugOf): Distillery => {
     summary: summaryOf(f),
     story: html(f.description),
     website: optionalText(f.website),
-    image: assetUrl(f.image),
+    companySlug: companySlugOf(f.company),
+    // `image` is the legacy field id of `featuredImage`.
+    image: assetUrl(f.featuredImage) ?? assetUrl(f.image) ?? photos[0],
+    photos,
     visitable: typeof f.visitable === 'boolean' ? f.visitable : undefined,
   };
 };
 
-const mapWhisky = (f: Fields, slug: string, slugOf: SlugOf): Whisky => ({
+/** `distilleries` is the only source; the old single `distillery` field is not read. Unresolvable links are skipped. */
+const distillerySlugsOf = (f: Fields, slugOf: SlugOf) => uniq(slugsOf(f.distilleries, slugOf));
+
+const mapWhisky = (f: Fields, slug: string, addedAt: string | undefined, slugOf: SlugOf, brandSlugOf: SlugOf, bottlerSlugOf: SlugOf): Whisky => ({
   ...seo(f),
   slug,
   name: nameOf(f)!,
-  distillerySlugs: [slugOf(f.distillery)].filter(isDefined),
-  brand: optionalText(f.brand),
+  distillerySlugs: distillerySlugsOf(f, slugOf),
+  brandSlug: brandSlugOf(f.brand),
+  bottlerSlug: bottlerSlugOf(f.bottler),
   countrySlug: slugOf(f.country),
   regionSlug: slugOf(f.region),
   age: optionalNumber(f.age),
   isNas: f.isNas === true,
   abv: optionalNumber(f.alcoholPercentage),
   casks: strings(f.cask),
+  caskFinish: strings(f.caskFinish),
+  description: html(f.description),
+  summary: summaryOf(f),
   notes: html(f.notes),
   image: assetUrl(f.image),
+  addedAt,
 });
 
 function mapReview({ sys, fields: f }: Entry, slugOf: SlugOf): Review[] {
@@ -167,13 +206,15 @@ function mapReview({ sys, fields: f }: Entry, slugOf: SlugOf): Review[] {
   return [{ id: sys.id, title, rating: Math.min(5, Math.max(1, Math.round(rating))), description: html(f.description), whiskySlug }];
 }
 
-const mapTasting = (f: Fields, slug: string, slugOf: SlugOf): Tasting => {
+const mapTasting = (f: Fields, slug: string, addedAt: string | undefined, slugOf: SlugOf): Tasting => {
   const photos = assetUrls(f.images);
   return {
     ...seo(f),
     slug,
+    addedAt,
     title: nameOf(f)!,
-    date: text(f.date),
+    number: optionalNumber(f.tastingId),
+    date: toClubInstant(text(f.date)),
     location: optionalText(f.location),
     whiskySlugs: slugsOf(f.whiskies, slugOf),
     countrySlugs: slugsOf(f.countries, slugOf),
@@ -187,21 +228,24 @@ const mapTasting = (f: Fields, slug: string, slugOf: SlugOf): Tasting => {
 };
 
 const mapTrip = (f: Fields, slug: string, slugOf: SlugOf): Trip => {
-  const photos = assetUrls(f.photos);
-  const startDate = text(f.startDate).slice(0, 10);
+  // `photos` is the legacy field id of `images`.
+  const photos = assetUrls(Array.isArray(f.images) ? f.images : f.photos);
+  const startDate = toClubInstant(text(f.startDate));
   return {
     ...seo(f),
     slug,
     title: nameOf(f)!,
     startDate,
-    endDate: text(f.endDate).slice(0, 10) || startDate,
+    endDate: toClubInstant(text(f.endDate)) || startDate,
+    countrySlug: slugOf(f.country),
     regionSlugs: slugsOf(f.regions, slugOf),
     distillerySlugs: slugsOf(f.distilleries, slugOf),
     itinerary: itinerary(f.itinerary),
     summary: optionalText(f.summary),
     report: html(f.report),
     photos,
-    image: photos[0],
+    // The featured image is the cover; without one the first gallery photo.
+    image: assetUrl(f.featuredImage) ?? photos[0],
   };
 };
 
@@ -209,21 +253,31 @@ const mapTrip = (f: Fields, slug: string, slugOf: SlugOf): Trip => {
 export function mapStore(raw: RawContent): ContentStore {
   const slugs = new Map<string, string>();
   for (const type of CONTENT_TYPES) assignSlugs(raw[type]).forEach((slug, id) => slugs.set(id, slug));
-  const slugOf: SlugOf = link => slugs.get((link as Partial<Entry> | undefined)?.sys?.id ?? '');
+  const idOf = (link: unknown) => (link as Partial<Entry> | undefined)?.sys?.id ?? '';
+  const slugOf: SlugOf = link => slugs.get(idOf(link));
+  /** Resolves links by sys id, but only to entries of one content type: a link to anything else (or to a missing entry) yields nothing. */
+  const slugOfType = (type: ContentType): SlugOf => {
+    const ids = new Set(raw[type].map(entry => entry.sys.id));
+    return link => (ids.has(idOf(link)) ? slugOf(link) : undefined);
+  };
+  const companySlugOf = slugOfType('company');
 
-  const mapAll = <T>(type: ContentType, mapper: (fields: Fields, slug: string) => T) =>
+  const mapAll = <T>(type: ContentType, mapper: (fields: Fields, slug: string, createdAt?: string) => T) =>
     raw[type].flatMap(({ sys, fields }) => {
       const slug = slugs.get(sys.id);
-      return slug ? [mapper(fields, slug)] : [];
+      return slug ? [mapper(fields, slug, sys.createdAt)] : [];
     });
 
   return {
+    companies: mapAll('company', mapCompany),
+    brands: mapAll('brands', (f, slug, createdAt) => mapMaker(f, slug, createdAt, slugOf, companySlugOf)),
+    bottlers: mapAll('bottlers', (f, slug, createdAt) => mapMaker(f, slug, createdAt, slugOf, companySlugOf)),
     countries: mapAll('countries', mapCountry),
     regions: mapAll('regions', (f, slug) => mapRegion(f, slug, slugOf)),
-    distilleries: mapAll('distilleries', (f, slug) => mapDistillery(f, slug, slugOf)),
-    whiskies: mapAll('whiskies', (f, slug) => mapWhisky(f, slug, slugOf)),
+    distilleries: mapAll('distilleries', (f, slug, createdAt) => mapDistillery(f, slug, createdAt, slugOf, companySlugOf)),
+    whiskies: mapAll('whiskies', (f, slug, createdAt) => mapWhisky(f, slug, createdAt, slugOf, slugOfType('brands'), slugOfType('bottlers'))),
     reviews: raw.reviews.flatMap(entry => mapReview(entry, slugOf)),
-    tastings: mapAll('tastings', (f, slug) => mapTasting(f, slug, slugOf)).filter(t => t.date),
+    tastings: mapAll('tastings', (f, slug, createdAt) => mapTasting(f, slug, createdAt, slugOf)).filter(t => t.date),
     trips: mapAll('trips', (f, slug) => mapTrip(f, slug, slugOf)).filter(t => t.startDate),
   };
 }

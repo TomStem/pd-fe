@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatYear } from '../app/utils/format';
-import { facetGroups, filterItems, parseSelection, selectionToQuery } from '../app/utils/facetFilters';
+import { facetGroups, filterItems, parseSelection, searchItems, selectionToQuery } from '../app/utils/facetFilters';
 import { sortTastings, tastingFilterGroups, tastingSearchText, tastingSorts, tastingViews, timelineSections } from '../app/utils/tastingFilters';
 
 const country = (slug: string, name: string) => ({ slug, name });
@@ -88,6 +88,15 @@ describe('tasting search text', () => {
     const t = { ...tastings[0]!, title: '#16 Peaty Party', location: 'Jasper & Beppie', summary: 'Smoke' } as TastingView;
     expect(tastingSearchText(t)).toEqual(['#16 Peaty Party', 'Jasper & Beppie', 'Smoke', 'islay', 'Scotland', 'speyside', 'Scotland']);
     expect(tastingSearchText({ ...tastings[3]!, title: 'T' } as TastingView)).toEqual(['T']);
+  });
+
+  it('finds a tasting by its number, with or without the hash', () => {
+    const numbered = { ...tastings[0]!, title: 'Spice It Up', number: 19 } as TastingView;
+    expect(tastingSearchText(numbered).slice(0, 3)).toEqual(['Spice It Up', '#19', '19']);
+    const found = (query: string) => searchItems([numbered, { ...tastings[1]!, title: 'Other', number: 7 } as TastingView], tastingSearchText, query).map(t => t.title);
+    expect(found('19')).toEqual(['Spice It Up']);
+    expect(found('#19')).toEqual(['Spice It Up']);
+    expect(found('#7')).toEqual(['Other']);
   });
 });
 

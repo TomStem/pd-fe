@@ -1,0 +1,24 @@
+[
+  {
+    "slug": "suntory-global-spirits",
+    "name": "Suntory Global Spirits",
+    "founded": 1899,
+    "website": "https://www.suntory.com",
+    "description": "Japans drankenconcern achter onder meer Yamazaki en Hakushu.",
+    "logo": "/fixtures/logo-yamazaki.svg"
+  },
+  {
+    "slug": "diageo",
+    "name": "Diageo",
+    "founded": 1997,
+    "website": "https://www.diageo.com",
+    "description": "Britse drankengroep met een groot portfolio aan Schotse single malts."
+  },
+  {
+    "slug": "harbour-lights-group",
+    "name": "Harbour Lights Group",
+    "founded": 2010,
+    "website": "https://example.com/harbour-lights",
+    "description": "Houdstermaatschappij van een bottelaar; heeft zelf geen merken of distilleerderijen, dus geen eigen pagina."
+  }
+]

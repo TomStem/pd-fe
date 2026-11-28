@@ -18,7 +18,14 @@ defineProps<{ whisky: WhiskyView; priority?: boolean }>();
     />
     <div class="flex flex-1 flex-col p-4">
       <p class="label-mono text-sherry">
-        {{ whiskyLabel(whisky) }}
+        <NuxtLink
+          v-if="whiskyLabelPath(whisky)"
+          :to="whiskyLabelPath(whisky)!"
+          class="relative z-10 rounded-sm hover:underline"
+        >{{ whiskyLabel(whisky) }}</NuxtLink>
+        <template v-else>
+          {{ whiskyLabel(whisky) }}
+        </template>
       </p>
       <h3 class="mt-1 text-lg font-bold">
         <NuxtLink

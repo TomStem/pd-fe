@@ -53,7 +53,7 @@ onBeforeUnmount(() => observer?.disconnect());
       <li
         v-for="tile in tiles"
         :key="tile.key"
-        class="relative overflow-hidden rounded-2xl border border-ember bg-cask p-5 max-sm:[&:last-child:nth-child(odd)]:col-span-2"
+        class="relative overflow-hidden rounded-2xl border border-ember bg-cask p-5 transition-colors focus-within:border-amber hover:border-amber max-sm:[&:last-child:nth-child(odd)]:col-span-2"
       >
         <svg
           class="mb-3 size-6 text-amber"
@@ -71,7 +71,12 @@ onBeforeUnmount(() => observer?.disconnect());
           {{ shown[tile.key] ?? tile.value }}
         </p>
         <p class="label-mono mt-1 text-amber">
-          {{ tile.label }}
+          <NuxtLink
+            :to="`/${tile.key}`"
+            class="stretched-link"
+          >
+            {{ tile.label }}
+          </NuxtLink>
         </p>
         <span
           class="absolute inset-x-0 bottom-0 h-0.5 bg-gradient-to-r from-amber/0 via-amber to-amber/0"

@@ -1,6 +1,8 @@
 [
   {
     "slug": "ardbeg-10",
+    "description": "<p>Ardbeg 10 is de <strong>instapper onder de Islay-whisky's</strong>: ongefilterd gebotteld en met een stevige turfrook die nooit ten koste gaat van de zoetheid. Hij komt uit de <a href=\"/distilleries/ardbeg\">Ardbeg-distillery</a> aan de zuidkust van Islay.</p><p>Voor veel clubleden was dit de fles die de turf-liefde begon. Hij staat bij bijna elke proeverij wel ergens in het rek, al is het maar als maatstaf om andere rokerige drams aan te meten.</p>",
+    "addedAt": "2026-08-01T10:00:00Z",
     "name": "Ardbeg 10",
     "distillerySlugs": [
       "ardbeg"
@@ -15,7 +17,9 @@
   },
   {
     "slug": "lagavulin-16",
+    "description": "Lagavulin 16 is een klassieker van Islay: zestien jaar gerijpt, rijk, rokerig en bijna ontwapenend zacht.",
     "name": "Lagavulin 16",
+    "brandSlug": "lagavulin",
     "distillerySlugs": [
       "lagavulin"
     ],
@@ -26,6 +30,7 @@
       "Ex-bourbon",
       "Sherry"
     ],
+    "caskFinish": ["PX sherry"],
     "notes": "Neus: Diepe rook, gedroogde vijgen en een vleugje zeewier.\n\nSmaak: Vol en olieachtig: rookvlees, rozijnen en donkere chocolade.\n\nAfdronk: Lang, warm en zoet, met smeulende turf als laatste indruk."
   },
   {
@@ -69,6 +74,7 @@
       "Ex-bourbon",
       "Sherry"
     ],
+    "caskFinish": ["Port"],
     "notes": "Neus: Gezouten noten, toffee en een vleugje zeelucht.\n\nSmaak: Zacht en rond, met walnoot, rozijnen en een beetje zout.\n\nAfdronk: Middellang en warm, met noten en droge eik."
   },
   {
@@ -116,6 +122,7 @@
   },
   {
     "slug": "springbank-10",
+    "addedAt": "2026-09-12T19:20:00Z",
     "name": "Springbank 10",
     "distillerySlugs": [
       "springbank"
@@ -127,6 +134,7 @@
       "Ex-bourbon",
       "Sherry"
     ],
+    "caskFinish": ["port"],
     "notes": "Neus: Zeezout, gedroogd fruit en een vleugje rook.\n\nSmaak: Olieachtig en complex: vanille, citrus en een lichte, zoute rook.\n\nAfdronk: Lang en droog, met zout en fruit."
   },
   {
@@ -161,7 +169,10 @@
   },
   {
     "slug": "yamazaki-12",
+    "description": "De Yamazaki 12 is het gezicht van de Japanse single malt: fruitig, met mizunara-eik en een lange, zachte afdronk.",
+    "addedAt": "2026-10-02T08:45:00Z",
     "name": "Yamazaki 12",
+    "brandSlug": "yamazaki",
     "distillerySlugs": [
       "yamazaki"
     ],
@@ -175,6 +186,7 @@
   },
   {
     "slug": "chichibu-first-ten",
+    "addedAt": "2026-10-30T12:00:00Z",
     "name": "Chichibu The First Ten",
     "distillerySlugs": [
       "chichibu"
@@ -190,6 +202,7 @@
   {
     "slug": "buffalo-trace-bourbon",
     "name": "Buffalo Trace Kentucky Straight Bourbon",
+    "brandSlug": "buffalo-trace",
     "distillerySlugs": [
       "buffalo-trace"
     ],
@@ -202,8 +215,9 @@
   },
   {
     "slug": "foggy-quay-smoke-and-sherry",
+    "addedAt": "2026-11-14T18:10:00Z",
     "name": "Smoke & Sherry No. 1",
-    "brand": "Foggy Quay",
+    "brandSlug": "foggy-quay",
     "distillerySlugs": [
       "ardbeg",
       "glenfarclas",
@@ -220,7 +234,9 @@
   },
   {
     "slug": "harbour-lights-no-3",
+    "addedAt": "2026-11-21T09:30:00Z",
     "name": "Harbour Lights No. 3",
+    "bottlerSlug": "harbour-lights-bottling",
     "distillerySlugs": [
       "lagavulin",
       "caol-ila",

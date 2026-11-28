@@ -1,6 +1,6 @@
-import type { ContentStore, Country, Distillery, Region, Tasting, Trip, Whisky } from '#shared/types/content';
+import type { Bottler, Brand, ContentStore, Country, Distillery, Region, Tasting, Trip, Whisky } from '#shared/types/content';
 import type {
-  CountryDetail, CountryRef, CountryView, DistilleryDetail, DistilleryRef, DistilleryView, HomeData, RegionDetail, RegionRef,
+  BottlerRef, BrandDetail, BrandRef, BrandView, CompanyRef, CompanyView, CountryDetail, CountryRef, CountryView, DistilleryBrand, DistilleryDetail, DistilleryRef, DistilleryView, HomeData, RegionDetail, RegionRef,
   RegionView, TastingView, TripView, WhiskyDetail, WhiskyView,
 } from '#shared/types/views';
 import { isUpcoming } from '../../../shared/utils/events';
@@ -17,8 +17,51 @@ function createLookup(store: ContentStore, now: Date) {
   const regions = bySlug(store.regions);
   const distilleries = bySlug(store.distilleries);
   const whiskies = bySlug(store.whiskies);
+  const companies = bySlug(store.companies);
+  const brands = bySlug(store.brands);
+  const bottlers = bySlug(store.bottlers);
 
   const countryRef = (country: Country): CountryRef => ({ slug: country.slug, name: country.name, flag: country.flag });
+  const optionalCountryRef = (slug: string) => {
+    const country = countries.get(slug);
+    return country && countryRef(country);
+  };
+
+  /**
+   * Companies that have a page: at least one showable distillery (country known) or a brand with a showable whisky
+   * (one with a known distillery). Companies of bottlers only stay hidden. Computed without views to avoid a cycle.
+   */
+  const pageCompanySlugs = new Set<string>();
+  for (const d of store.distilleries) {
+    if (d.companySlug && (d.countrySlug ? countries.has(d.countrySlug) : countries.has(regions.get(d.regionSlug ?? '')?.countrySlug ?? ''))) pageCompanySlugs.add(d.companySlug);
+  }
+  const brandsWithWhisky = new Set(store.whiskies.filter(w => w.brandSlug && w.distillerySlugs.some(s => distilleries.has(s))).map(w => w.brandSlug));
+  for (const b of store.brands) {
+    if (b.companySlug && brandsWithWhisky.has(b.slug)) pageCompanySlugs.add(b.companySlug);
+  }
+
+  const companyRef = (slug?: string): CompanyRef | undefined => {
+    const company = slug ? companies.get(slug) : undefined;
+    return company && { ...company, hasPage: pageCompanySlugs.has(company.slug) };
+  };
+
+  const brandRef = (brand: Brand): BrandRef => ({
+    slug: brand.slug,
+    name: brand.name,
+    logo: brand.logo,
+    country: brand.countrySlug ? optionalCountryRef(brand.countrySlug) : undefined,
+    company: companyRef(brand.companySlug),
+  });
+
+  const bottlerRef = (bottler: Bottler): BottlerRef => ({
+    slug: bottler.slug,
+    name: bottler.name,
+    logo: bottler.logo,
+    website: bottler.website,
+    founded: bottler.founded,
+    country: bottler.countrySlug ? optionalCountryRef(bottler.countrySlug) : undefined,
+    company: companyRef(bottler.companySlug),
+  });
 
   const regionRef = (region: Region): RegionRef | undefined => {
     const country = countries.get(region.countrySlug);
@@ -47,28 +90,61 @@ function createLookup(store: ContentStore, now: Date) {
     distilleryCount: store.distilleries.filter(d => placeOf(d).country?.slug === country.slug).length,
   });
 
-  const distilleryView = (distillery: Distillery): DistilleryView | undefined => {
-    const { country, region } = placeOf(distillery);
-    return country && { ...distillery, country, region, whiskyCount: store.whiskies.filter(w => w.distillerySlugs.includes(distillery.slug)).length };
+  /** Brands of the whiskies produced at a distillery, with the number of those whiskies. */
+  const brandsOf = (distillery: Distillery): DistilleryBrand[] => {
+    const counts = new Map<string, number>();
+    for (const w of store.whiskies) {
+      if (w.brandSlug && w.distillerySlugs.includes(distillery.slug)) counts.set(w.brandSlug, (counts.get(w.brandSlug) ?? 0) + 1);
+    }
+    return byName([...counts].flatMap(([slug, whiskyCount]) => {
+      const brand = brands.get(slug);
+      return brand ? [{ ...brandRef(brand), whiskyCount }] : [];
+    }));
   };
 
+  const distilleryView = (distillery: Distillery): DistilleryView | undefined => {
+    const { country, region } = placeOf(distillery);
+    return country && {
+      ...distillery,
+      country,
+      region,
+      company: companyRef(distillery.companySlug),
+      brands: brandsOf(distillery),
+      whiskyCount: store.whiskies.filter(w => w.distillerySlugs.includes(distillery.slug)).length,
+    };
+  };
+
+  const distilleryRef = (distillery: Distillery): DistilleryRef => ({ slug: distillery.slug, name: distillery.name, ...placeOf(distillery) });
+
   const whiskyView = (whisky: Whisky): WhiskyView | undefined => {
-    const refs = whisky.distillerySlugs.map(slug => distilleries.get(slug)).filter(isDefined).map((distillery): DistilleryRef => ({
-      slug: distillery.slug,
-      name: distillery.name,
-      ...placeOf(distillery),
-    }));
+    const refs = whisky.distillerySlugs.map(slug => distilleries.get(slug)).filter(isDefined).map(distilleryRef);
+    const brand = whisky.brandSlug ? brands.get(whisky.brandSlug) : undefined;
+    const bottler = whisky.bottlerSlug ? bottlers.get(whisky.bottlerSlug) : undefined;
     if (!refs.length) return undefined;
     const own = placeOf(whisky);
     const ratings = store.reviews.filter(r => r.whiskySlug === whisky.slug).map(r => r.rating);
     return {
       ...whisky,
+      brand: brand && brandRef(brand),
+      bottler: bottler && bottlerRef(bottler),
       distilleries: refs,
       isBlend: refs.length > 1,
       countries: uniqueBySlug([own.country, ...refs.map(r => r.country)]),
       regions: uniqueBySlug([own.region, ...refs.map(r => r.region)]),
       reviewCount: ratings.length,
       averageRating: ratings.length ? Math.round(ratings.reduce((sum, r) => sum + r, 0) / ratings.length * 10) / 10 : undefined,
+    };
+  };
+
+  const brandView = (brand: Brand): BrandView => {
+    const own = store.whiskies.filter(w => w.brandSlug === brand.slug);
+    const slugs = new Set(own.flatMap(w => w.distillerySlugs));
+    return {
+      ...brand,
+      country: brand.countrySlug ? optionalCountryRef(brand.countrySlug) : undefined,
+      company: companyRef(brand.companySlug),
+      whiskyCount: own.filter(w => whiskyView(w)).length,
+      distilleries: byName(store.distilleries.filter(d => slugs.has(d.slug)).map(distilleryRef)),
     };
   };
 
@@ -87,15 +163,22 @@ function createLookup(store: ContentStore, now: Date) {
 
   const tripView = (trip: Trip): TripView => ({
     ...trip,
+    country: trip.countrySlug ? optionalCountryRef(trip.countrySlug) : undefined,
     regions: trip.regionSlugs.map(slug => regions.get(slug)).filter(isDefined).map(regionRef).filter(isDefined),
     distilleries: trip.distillerySlugs.map(slug => distilleries.get(slug)).filter(isDefined).map(distilleryView).filter(isDefined),
   });
 
   const tastings = () => [...store.tastings].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).map(tastingView);
-  const trips = () => [...store.trips].sort((a, b) => b.startDate.localeCompare(a.startDate)).map(tripView);
+  const trips = () => [...store.trips].sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate)).map(tripView);
 
-  return { countries, regions, distilleries, whiskies, regionView, countryView, distilleryView, whiskyView, tastingView, tripView, tastings, trips };
+  return { countries, regions, distilleries, whiskies, brands, companies, pageCompanySlugs, regionView, brandView, countryView, distilleryView, whiskyView, tastingView, tripView, tastings, trips };
 }
+
+/** Newest first by creation date; undated last, ties by name. */
+const latestWhiskies = (whiskies: WhiskyView[], count = 3) =>
+  [...whiskies]
+    .sort((a, b) => (b.addedAt ?? '').localeCompare(a.addedAt ?? '') || collator.compare(a.name, b.name))
+    .slice(0, count);
 
 export function getHome(store: ContentStore, now = new Date()): HomeData {
   const lookup = createLookup(store, now);
@@ -122,7 +205,7 @@ export function getHome(store: ContentStore, now = new Date()): HomeData {
     latestTasting,
     tastings: tastings.filter(t => t.slug !== hero?.slug).slice(0, 3),
     trips: lookup.trips().slice(0, 2),
-    countries: byName(countries).map(lookup.countryView),
+    latestWhiskies: latestWhiskies(store.whiskies.map(lookup.whiskyView).filter(isDefined)),
   };
 }
 
@@ -183,13 +266,47 @@ export function getWhiskies(store: ContentStore): WhiskyView[] {
   return store.whiskies.map(createLookup(store, new Date()).whiskyView).filter(isDefined);
 }
 
-const sameBrand = (a?: string, b?: string) => a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
-
 /** Other whiskies of the same brand; without those, the ones that share a distillery. */
 function siblingsOf(store: ContentStore, whisky: Whisky): Whisky[] {
   const others = store.whiskies.filter(w => w.slug !== whisky.slug);
-  const ofBrand = others.filter(w => sameBrand(w.brand, whisky.brand));
+  const ofBrand = whisky.brandSlug ? others.filter(w => w.brandSlug === whisky.brandSlug) : [];
   return ofBrand.length ? ofBrand : others.filter(w => w.distillerySlugs.some(slug => whisky.distillerySlugs.includes(slug)));
+}
+
+/** Brands with at least one showable whisky, by name. */
+export function getBrands(store: ContentStore): BrandView[] {
+  const lookup = createLookup(store, new Date());
+  return byName(store.brands.map(lookup.brandView).filter(b => b.whiskyCount > 0));
+}
+
+export function getBrand(store: ContentStore, slug: string): BrandDetail | undefined {
+  const lookup = createLookup(store, new Date());
+  const brand = lookup.brands.get(slug);
+  const view = brand && lookup.brandView(brand);
+  if (!view || !view.whiskyCount) return undefined;
+  return {
+    brand: view,
+    whiskies: store.whiskies.filter(w => w.brandSlug === slug).map(lookup.whiskyView).filter(isDefined),
+    distilleries: byName(view.distilleries.map(d => lookup.distilleries.get(d.slug)).filter(isDefined).map(lookup.distilleryView).filter(isDefined)),
+  };
+}
+
+/** Companies that have a page (see `createLookup`), by name. */
+export function getCompanies(store: ContentStore): CompanyView[] {
+  const lookup = createLookup(store, new Date());
+  const brands = store.brands.map(lookup.brandView).filter(b => b.whiskyCount > 0);
+  const distilleries = store.distilleries.map(lookup.distilleryView).filter(isDefined);
+  return byName([...lookup.pageCompanySlugs].flatMap((slug) => {
+    const company = lookup.companies.get(slug);
+    if (!company) return [];
+    const ownBrands = byName(brands.filter(b => b.company?.slug === slug));
+    const ownDistilleries = byName(distilleries.filter(d => d.company?.slug === slug));
+    return [{ ...company, brands: ownBrands, distilleries: ownDistilleries, brandCount: ownBrands.length, distilleryCount: ownDistilleries.length }];
+  }));
+}
+
+export function getCompany(store: ContentStore, slug: string): CompanyView | undefined {
+  return getCompanies(store).find(c => c.slug === slug);
 }
 
 export function getWhiskyDetail(store: ContentStore, slug: string, now = new Date()): WhiskyDetail | undefined {
@@ -234,6 +351,8 @@ export function getSitemapPaths(store: ContentStore): string[] {
     ...store.countries.map(c => `/countries/${c.slug}`),
     ...regionPaths,
     ...getDistilleries(store).map(d => `/distilleries/${d.slug}`),
+    ...getBrands(store).map(b => `/brands/${b.slug}`),
+    ...getCompanies(store).map(c => `/companies/${c.slug}`),
     ...getWhiskies(store).map(w => `/whiskies/${w.slug}`),
   ];
 }

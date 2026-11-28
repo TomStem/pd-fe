@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const tastings = await useContentFetch<TastingView[]>('/api/tastings');
+useSectionTrail();
 usePageSeo({ title: 'Tastings', description: 'The themes Pour Decisions has tasted, newest first.' });
 
 const { choice: sort, setChoice: setSort } = useChoiceParam('sort', tastingSorts);

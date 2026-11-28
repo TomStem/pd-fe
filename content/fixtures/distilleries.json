@@ -1,6 +1,7 @@
 [
   {
     "slug": "ardbeg",
+    "addedAt": "2026-08-01T09:00:00Z",
     "name": "Ardbeg",
     "regionSlug": "islay",
     "town": "Port Ellen",
@@ -16,6 +17,7 @@
   },
   {
     "slug": "lagavulin",
+    "addedAt": "2026-08-01T09:05:00Z",
     "name": "Lagavulin",
     "regionSlug": "islay",
     "town": "Port Ellen",
@@ -27,10 +29,12 @@
     "summary": "Rijk, rokerig en breed gerijpt.",
     "story": "Lagavulin ligt in een kleine baai bij Port Ellen. De distillerie draait om langzaam distilleren en lang rijpen, met een diepe, rokerige stijl met een zoete ondertoon.",
     "visitable": true,
-    "website": "https://www.malts.com"
+    "website": "https://www.malts.com",
+    "companySlug": "diageo"
   },
   {
     "slug": "laphroaig",
+    "addedAt": "2026-08-02T11:00:00Z",
     "name": "Laphroaig",
     "regionSlug": "islay",
     "town": "Port Ellen",
@@ -75,6 +79,7 @@
   },
   {
     "slug": "glenfiddich",
+    "addedAt": "2026-09-14T16:20:00Z",
     "name": "Glenfiddich",
     "regionSlug": "speyside",
     "town": "Dufftown",
@@ -120,6 +125,7 @@
   },
   {
     "slug": "the-macallan",
+    "addedAt": "2026-09-30T08:00:00Z",
     "name": "The Macallan",
     "regionSlug": "speyside",
     "town": "Craigellachie",
@@ -135,6 +141,7 @@
   },
   {
     "slug": "springbank",
+    "addedAt": "2026-10-21T12:00:00Z",
     "name": "Springbank",
     "regionSlug": "campbeltown",
     "town": "Campbeltown",
@@ -180,6 +187,7 @@
   },
   {
     "slug": "midleton",
+    "addedAt": "2026-11-19T19:00:00Z",
     "name": "Midleton",
     "regionSlug": "munster",
     "town": "Midleton",
@@ -194,6 +202,7 @@
   },
   {
     "slug": "yamazaki",
+    "addedAt": "2026-10-02T08:30:00Z",
     "name": "Yamazaki",
     "regionSlug": "honshu",
     "town": "Shimamoto",
@@ -204,10 +213,13 @@
     "founded": 1923,
     "summary": "De eerste Japanse malt-distillerie.",
     "story": "Yamazaki ligt tussen Kyoto en Osaka en geldt als de wieg van de Japanse whisky. De malts zijn rijk geschakeerd, met fruit, eik en een kenmerkende, lichte kruidigheid.",
-    "visitable": true
+    "visitable": true,
+    "companySlug": "suntory-global-spirits",
+    "photos": ["/placeholder-photo.svg", "/placeholder-photo.svg"]
   },
   {
     "slug": "chichibu",
+    "addedAt": "2026-10-30T11:45:00Z",
     "name": "Chichibu",
     "regionSlug": "honshu",
     "town": "Chichibu",
@@ -223,6 +235,7 @@
   },
   {
     "slug": "yoichi",
+    "addedAt": "2026-11-03T17:10:00Z",
     "name": "Yoichi",
     "regionSlug": "hokkaido",
     "town": "Yoichi",

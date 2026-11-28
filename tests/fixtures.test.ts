@@ -39,7 +39,7 @@ describe('fixture integrity', () => {
     const blends = store.whiskies.filter(w => w.distillerySlugs.length > 1);
     expect(blends).toHaveLength(2);
     expect(blends.every(w => w.distillerySlugs.length <= 4 && unique(w.distillerySlugs))).toBe(true);
-    expect(blends.map(w => w.brand !== undefined)).toEqual([true, false]);
+    expect(blends.map(w => w.brandSlug !== undefined)).toEqual([true, false]);
     expect(store.whiskies.filter(w => w.distillerySlugs.length === 1)).toHaveLength(14);
   });
 

@@ -31,6 +31,35 @@ export interface Region extends Seo {
   image?: string;
 }
 
+/** The big global group (Suntory, Diageo, …) behind brands, bottlers and distilleries. Has no page of its own. */
+export interface Company {
+  slug: string;
+  name: string;
+  logo?: string;
+  website?: string;
+  founded?: number;
+  /** HTML, empty when the company has no description. */
+  description: string;
+}
+
+/** The label a whisky is sold under (Yamazaki, Glenmorangie); a brand belongs to at most one company. */
+export interface Brand {
+  slug: string;
+  name: string;
+  logo?: string;
+  countrySlug?: string;
+  companySlug?: string;
+  /** HTML, empty when the brand has no description. */
+  description: string;
+  website?: string;
+  founded?: number;
+  /** ISO creation date of the entry (Contentful `sys.createdAt`); entries without one sort last when sorting by "added". */
+  addedAt?: string;
+}
+
+/** An independent bottler; same shape as a brand, but only shown on the whisky for now. */
+export type Bottler = Brand;
+
 export interface Coordinates {
   lat: number;
   lng: number;
@@ -39,6 +68,8 @@ export interface Coordinates {
 export interface Distillery extends Seo {
   slug: string;
   name: string;
+  /** ISO creation date of the entry (Contentful `sys.createdAt`); entries without one sort last when sorting by "added". */
+  addedAt?: string;
   /** Falls back to the country of the region when missing. */
   countrySlug?: string;
   regionSlug?: string;
@@ -49,7 +80,11 @@ export interface Distillery extends Seo {
   /** HTML, empty when the distillery has no description. */
   story: string;
   website?: string;
+  companySlug?: string;
+  /** Cover: the featured image, otherwise the first gallery photo. */
   image?: string;
+  /** Gallery. */
+  photos: string[];
   visitable?: boolean;
 }
 
@@ -58,18 +93,28 @@ export interface Whisky extends Seo {
   name: string;
   /** A blend has more than one; a whisky without any resolvable distillery cannot be shown. */
   distillerySlugs: string[];
-  brand?: string;
+  /** Only set when the linked entry is a published brand. */
+  brandSlug?: string;
+  bottlerSlug?: string;
   age?: number;
   /** No age statement; shown instead of an age. */
   isNas: boolean;
   abv?: number;
   casks: string[];
+  /** Finishing casks; works like `casks`. */
+  caskFinish: string[];
+  /** HTML intro about the whisky itself (Contentful `description`), empty when missing. Not the tasting notes. */
+  description: string;
+  /** Short plain-text teaser of the description (or `summary` when set); for meta tags. */
+  summary?: string;
   /** HTML, empty when the whisky has no notes. */
   notes: string;
   /** Own country and region; those of the distilleries are added when shown. */
   countrySlug?: string;
   regionSlug?: string;
   image?: string;
+  /** ISO creation date of the entry (Contentful `sys.createdAt`); a whisky without one sorts last in "latest". */
+  addedAt?: string;
 }
 
 export interface Review {
@@ -84,8 +129,13 @@ export interface Review {
 
 export interface Tasting extends Seo {
   slug: string;
+  /** ISO creation date of the entry (Contentful `sys.createdAt`); entries without one sort last when sorting by "added". */
+  addedAt?: string;
+  /** Clean title, without the number (see `number`). */
   title: string;
-  /** ISO 8601 with offset. Upcoming vs. past is derived from this. */
+  /** Running number of the tasting (Contentful `tastingId`): #19. */
+  number?: number;
+  /** ISO instant (`2026-11-14T16:00:00.000Z`), normalised from Amsterdam wall-clock time by `toClubInstant`. Upcoming vs. past is derived from this. */
   date: string;
   location?: string;
   /** Only shared after the tasting has taken place; stripped from upcoming tastings in the content layer. */
@@ -113,10 +163,11 @@ export interface TripDay {
 export interface Trip extends Seo {
   slug: string;
   title: string;
-  /** ISO date (YYYY-MM-DD) */
+  /** ISO instant of the start of that day in Amsterdam; format it with the helpers in `format.ts`. */
   startDate: string;
-  /** ISO date (YYYY-MM-DD) */
+  /** Same, for the last day (inclusive). */
   endDate: string;
+  countrySlug?: string;
   regionSlugs: string[];
   distillerySlugs: string[];
   /** Optional day-by-day report. */
@@ -130,6 +181,9 @@ export interface Trip extends Seo {
 }
 
 export interface ContentStore {
+  companies: Company[];
+  brands: Brand[];
+  bottlers: Bottler[];
   countries: Country[];
   regions: Region[];
   distilleries: Distillery[];

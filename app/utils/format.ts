@@ -1,5 +1,7 @@
-const timeZone = 'Europe/Amsterdam';
-const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone, ...options });
+import { CLUB_TIME_ZONE } from '../../shared/utils/clubTime';
+
+/** All dates and times are shown in the club's time zone, on the server and in the browser alike. */
+const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: CLUB_TIME_ZONE, ...options });
 
 const dayMonth = format({ day: 'numeric', month: 'short' });
 const longDate = format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

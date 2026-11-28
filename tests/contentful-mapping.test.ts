@@ -20,7 +20,7 @@ const doc = (...paragraphs: string[]) => ({
   })),
 });
 
-const empty: RawContent = { countries: [], regions: [], distilleries: [], whiskies: [], reviews: [], tastings: [], trips: [] };
+const empty: RawContent = { company: [], brands: [], bottlers: [], countries: [], regions: [], distilleries: [], whiskies: [], reviews: [], tastings: [], trips: [] };
 
 const raw: RawContent = {
   ...empty,
@@ -49,11 +49,12 @@ const raw: RawContent = {
       isNas: false,
       alcoholPercentage: 40.5,
       cask: ['Bourbon', 'Sherry'],
+      description: doc('Een <rokerige> klassieker.'),
       notes: doc('Rook'),
       country: link('c1'),
-      distillery: link('d1'),
+      distilleries: [link('d1')],
     }),
-    entry('w2', { name: 'Fake NAS', slug: 'fake-nas', isNas: true, alcoholPercentage: 46, cask: [], distillery: link('d1'), country: link('c1') }),
+    entry('w2', { name: 'Fake NAS', slug: 'fake-nas', isNas: true, alcoholPercentage: 46, cask: [], distilleries: [link('d1')], country: link('c1') }),
   ],
   reviews: [
     entry('v1', { title: 'Mooi', rating: 5, whisky: link('w1'), description: doc('Lekker') }),
@@ -114,6 +115,8 @@ describe('mapStore', () => {
   it('renders rich text and derives teasers', () => {
     expect(store.countries[0]).toMatchObject({ intro: '<p><b>Land of single malt.</b></p>', summary: 'Land of single malt.' });
     expect(store.whiskies[0]!.notes).toBe('<p><b>Rook</b></p>');
+    expect(store.whiskies[0]).toMatchObject({ description: '<p><b>Een &lt;rokerige&gt; klassieker.</b></p>', summary: 'Een <rokerige> klassieker.' });
+    expect(store.whiskies[1]).toMatchObject({ description: '', summary: undefined });
     expect(store.tastings[0]!.summary).toBe('Een avond over vaten.');
   });
 
@@ -154,19 +157,86 @@ describe('mapStore', () => {
     expect(store.reviews.map(r => [r.title, r.whiskySlug])).toEqual([['Mooi', 'fake-10-years'], ['Goed', 'fake-10-years']]);
   });
 
-  it('reads the distillery of a whisky from the single distillery field and skips an unresolved link', () => {
-    const whiskies = (fields: Record<string, unknown>) => mapStore({ ...raw, whiskies: [entry('w9', { name: 'Mix', ...fields })] }).whiskies[0]!;
-    expect(whiskies({ distillery: link('d1') }).distillerySlugs).toEqual(['fake-distillery']);
-    expect(whiskies({ distillery: link('gone') }).distillerySlugs).toEqual([]);
-    expect(whiskies({}).distillerySlugs).toEqual([]);
+  it('reads the distilleries of a whisky, deduplicated, and ignores the legacy single distillery', () => {
+    const whiskies = (fields: Record<string, unknown>) => mapStore({ ...raw, whiskies: [entry('w9', { name: 'W', ...fields })] }).whiskies[0]!;
+    expect(whiskies({ distilleries: [link('d1'), link('d2'), link('d1')], distillery: link('d1') }).distillerySlugs).toEqual(['fake-distillery', 'regionless']);
+    expect(whiskies({ distilleries: [link('d2')], distillery: link('d1') }).distillerySlugs).toEqual(['regionless']);
+    expect(whiskies({ distilleries: [], distillery: link('d1') }).distillerySlugs).toEqual([]);
+    expect(whiskies({ distilleries: [link('gone'), link('d2')] }).distillerySlugs).toEqual(['regionless']);
+    expect(whiskies({ distilleries: [link('gone')], distillery: link('d1') }).distillerySlugs).toEqual([]);
+    expect(whiskies({ distillery: link('d1') }).distillerySlugs).toEqual([]);
   });
 
-  it('maps the brand and ignores a blank one', () => {
-    expect(mapStore({ ...raw, whiskies: [entry('w9', { name: 'B', brand: ' Foggy Quay ' }), entry('w8', { name: 'C', brand: ' ' })] }).whiskies.map(w => w.brand)).toEqual(['Foggy Quay', undefined]);
+  it('ignores the unused `sl` field', () => {
+    expect(mapStore({ ...raw, whiskies: [entry('w9', { name: 'Mix', sl: 'x', distilleries: [link('d1')] })] }).whiskies[0]).not.toHaveProperty('sl');
+  });
+
+  describe('companies, brands and bottlers', () => {
+    const makers = {
+      ...raw,
+      company: [entry('co1', { name: 'Suntory', slug: 'suntory', founded: 1899, website: 'https://suntory.test', logo: asset('//images.example.test/s.png'), description: doc('Groep') })],
+      brands: [
+        entry('b1', { name: 'Yamazaki', country: link('c1'), company: link('co1'), founded: 1923 }),
+        entry('b2', { name: 'Loose', company: link('gone') }),
+      ],
+      bottlers: [entry('bo1', { name: 'Indie Bottling', company: link('co1') })],
+      distilleries: [...raw.distilleries, entry('d3', { name: 'With group', country: link('c1'), company: link('co1') })],
+    };
+    const mapped = mapStore(makers);
+
+    it('maps companies, brands and bottlers with their links', () => {
+      expect(mapped.companies[0]).toEqual({
+        slug: 'suntory', name: 'Suntory', logo: 'https://images.example.test/s.png', website: 'https://suntory.test', founded: 1899, description: '<p><b>Groep</b></p>',
+      });
+      expect(mapped.brands[0]).toMatchObject({ slug: 'yamazaki', countrySlug: 'scotland', companySlug: 'suntory', founded: 1923, description: '' });
+      expect(mapped.brands[1]).toMatchObject({ slug: 'loose', countrySlug: undefined, companySlug: undefined });
+      expect(mapped.bottlers[0]).toMatchObject({ slug: 'indie-bottling', companySlug: 'suntory' });
+      expect(mapped.distilleries.find(d => d.slug === 'with-group')!.companySlug).toBe('suntory');
+    });
+
+    it('resolves the brand and bottler of a whisky by id and ignores links to other entry types or missing entries', () => {
+      const whisky = (fields: Record<string, unknown>) => mapStore({ ...makers, whiskies: [entry('w9', { name: 'W', distilleries: [link('d1')], ...fields })] }).whiskies[0]!;
+      expect(whisky({ brand: link('b1'), bottler: link('bo1') })).toMatchObject({ brandSlug: 'yamazaki', bottlerSlug: 'indie-bottling' });
+      expect(whisky({ brand: link('d1'), bottler: link('b1') })).toMatchObject({ brandSlug: undefined, bottlerSlug: undefined });
+      expect(whisky({ brand: link('gone') }).brandSlug).toBeUndefined();
+      expect(whisky({}).brandSlug).toBeUndefined();
+    });
+  });
+
+  it('maps the cask finish like the casks', () => {
+    const w = mapStore({ ...raw, whiskies: [entry('w9', { name: 'F', distilleries: [link('d1')], cask: ['Bourbon'], caskFinish: ['PX', 7, 'Port'] }), entry('w8', { name: 'G', distilleries: [link('d1')] })] }).whiskies;
+    expect(w[0]).toMatchObject({ casks: ['Bourbon'], caskFinish: ['PX', 'Port'] });
+    expect(w[1]!.caskFinish).toEqual([]);
+  });
+
+  it('takes the distillery gallery and the featured image with the legacy image field as fallback', () => {
+    const distillery = (fields: Record<string, unknown>) => mapStore({ ...empty, distilleries: [entry('d', { name: 'D', country: link('c1'), ...fields })] }).distilleries[0]!;
+    const a = asset('//images.example.test/a.jpg');
+    const b = asset('//images.example.test/b.jpg');
+    const g = asset('//images.example.test/g.jpg');
+    expect(distillery({ featuredImage: a, image: b, images: [g] })).toMatchObject({ image: 'https://images.example.test/a.jpg', photos: ['https://images.example.test/g.jpg'] });
+    expect(distillery({ image: b }).image).toBe('https://images.example.test/b.jpg');
+    expect(distillery({ images: [g, a] }).image).toBe('https://images.example.test/g.jpg');
+    expect(distillery({})).toMatchObject({ image: undefined, photos: [] });
+  });
+
+  it('maps the tasting number from tastingId and keeps the title clean', () => {
+    const t = mapStore({ ...empty, tastings: [entry('t', { name: 'Spice It Up', tastingId: 19, date: '2026-11-14T17:00' }), entry('u', { name: 'No id', date: '2026-11-15' })] }).tastings;
+    expect(t.map(x => [x.title, x.number])).toEqual([['Spice It Up', 19], ['No id', undefined]]);
+  });
+
+  it('normalises dates to instants in Amsterdam time', () => {
+    const t = mapStore({ ...empty, tastings: [
+      entry('a', { name: 'Naive winter', date: '2026-11-14T17:00' }),
+      entry('b', { name: 'Naive summer', date: '2026-09-12T20:00' }),
+      entry('c', { name: 'Offset', date: '2026-11-14T17:00+01:00' }),
+      entry('d', { name: 'Bad', date: 'soon' }),
+    ] }).tastings;
+    expect(t.map(x => x.date)).toEqual(['2026-11-14T16:00:00.000Z', '2026-09-12T18:00:00.000Z', '2026-11-14T16:00:00.000Z']);
   });
 
   it('maps whisky facts', () => {
-    expect(store.whiskies[0]).toMatchObject({ age: 10, isNas: false, abv: 40.5, casks: ['Bourbon', 'Sherry'] });
+    expect(store.whiskies[0]).toMatchObject({ age: 10, isNas: false, abv: 40.5, casks: ['Bourbon', 'Sherry'], caskFinish: [] });
     expect(store.whiskies[1]).toMatchObject({ age: undefined, isNas: true, casks: [] });
   });
 
@@ -181,6 +251,7 @@ describe('mapStore', () => {
         name: 'Islay 2027',
         startDate: '2027-06-12T00:00+02:00',
         endDate: '2027-06-15',
+        country: link('c1'),
         summary: 'Kort',
         report: doc('Verslag'),
         photos: [asset('//images.example.test/p1.jpg')],
@@ -192,8 +263,9 @@ describe('mapStore', () => {
     expect(trips[0]).toMatchObject({
       slug: 'islay-2027',
       title: 'Islay 2027',
-      startDate: '2027-06-12',
-      endDate: '2027-06-15',
+      startDate: '2027-06-11T22:00:00.000Z',
+      endDate: '2027-06-14T22:00:00.000Z',
+      countrySlug: 'scotland',
       summary: 'Kort',
       report: '<p><b>Verslag</b></p>',
       image: 'https://images.example.test/p1.jpg',
@@ -201,6 +273,23 @@ describe('mapStore', () => {
       distillerySlugs: ['fake-distillery'],
       seoDescription: 'Seo',
     });
+  });
+
+  it('reads trip images from `images` before the legacy `photos`', () => {
+    const trip = (fields: Record<string, unknown>) => mapStore({ ...empty, trips: [entry('p', { name: 'T', startDate: '2027-06-12', ...fields })] }).trips[0]!;
+    const a = asset('//images.example.test/a.jpg');
+    const b = asset('//images.example.test/b.jpg');
+    expect(trip({ images: [a], photos: [b] }).photos).toEqual(['https://images.example.test/a.jpg']);
+    expect(trip({ photos: [b] }).photos).toEqual(['https://images.example.test/b.jpg']);
+    expect(trip({ featuredImage: asset('//images.example.test/f.jpg'), images: [a] }).image).toBe('https://images.example.test/f.jpg');
+    expect(trip({ images: [a] }).image).toBe('https://images.example.test/a.jpg');
+    expect(trip({}).endDate).toBe('2027-06-11T22:00:00.000Z');
+  });
+
+  it('reads the region name from `name` before the legacy `regionName`', () => {
+    const region = (fields: Record<string, unknown>) => mapStore({ ...empty, regions: [entry('r', { country: link('c1'), ...fields })] }).regions[0]!;
+    expect(region({ name: 'Islay', regionName: 'Old' }).name).toBe('Islay');
+    expect(region({ regionName: 'Old' }).name).toBe('Old');
   });
 
   it('looks up flags by English country name', () => {
@@ -231,11 +320,29 @@ describe('queries on mapped content', () => {
 
   it('shows a whisky of distilleries from several countries in each of them', () => {
     const blend = {
-      ...mapStore({ ...raw, whiskies: [entry('w9', { name: 'Mix', distillery: link('d1') })] }),
+      ...mapStore({ ...raw, whiskies: [entry('w9', { name: 'Mix', distilleries: [link('d1')] })] }),
     };
     blend.whiskies = blend.whiskies.map(w => ({ ...w, distillerySlugs: ['fake-distillery', 'regionless'] }));
     expect(getWhiskyDetail(blend, 'mix', now)!.whisky.countries.map(c => c.slug)).toEqual(['scotland', 'united-states']);
-    expect(getHome(blend, now).countries.map(c => c.slug)).toEqual(['scotland', 'united-states']);
+    expect(getHome(blend, now).stats.countries).toBe(2);
+  });
+
+  it('maps the entry creation date to addedAt', () => {
+    const mapped = mapStore({ ...raw, whiskies: [{ ...entry('w9', { name: 'Dated', distilleries: [link('d1')] }, '2025-05-05T10:00:00Z') }] });
+    expect(mapped.whiskies[0]!.addedAt).toBe('2025-05-05T10:00:00Z');
+  });
+
+  it('maps the entry creation date of distilleries, brands and tastings too', () => {
+    const mapped = mapStore({
+      ...raw,
+      brands: [entry('b9', { name: 'Brandy' }, '2025-01-02T00:00:00Z')],
+      tastings: [entry('t9', { name: 'Night', date: '2025-03-01T20:00' }, '2025-02-02T00:00:00Z')],
+    });
+    for (const list of [mapped.distilleries, mapped.brands, mapped.tastings]) {
+      expect(list.length).toBeGreaterThan(0);
+      expect(list.every(x => x.addedAt?.startsWith('202'))).toBe(true);
+    }
+    expect([mapped.brands[0]!.addedAt, mapped.tastings[0]!.addedAt]).toEqual(['2025-01-02T00:00:00Z', '2025-02-02T00:00:00Z']);
   });
 
   it('keeps distilleries without region under their country', () => {

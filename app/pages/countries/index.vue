@@ -3,6 +3,7 @@ const [countries, distilleries] = await Promise.all([
   useContentFetch<CountryView[]>('/api/countries'),
   useContentFetch<DistilleryView[]>('/api/distilleries'),
 ]);
+useSectionTrail();
 usePageSeo({ title: 'Countries', description: 'Whisky by country, with its regions and distilleries.' });
 </script>
 

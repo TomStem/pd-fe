@@ -3,14 +3,17 @@ const route = useRoute();
 const data = await useContentFetch<WhiskyDetail>(`/api/whiskies/${route.params.slug}`);
 const whisky = computed(() => data.value.whisky);
 
-const crumbs = computed(() => [{ label: 'Whiskies', to: '/whiskies' }, { label: whisky.value.name }]);
-const place = computed(() => [...(whisky.value.isBlend ? [] : whisky.value.regions), ...whisky.value.countries].map(p => p.name).join(', '));
+const crumbs = useBreadcrumbTrail([{ label: 'Whiskies', path: '/whiskies' }, { label: whisky.value.name, path: '' }]);
+const placeLinks = computed(() => [
+  ...(whisky.value.isBlend ? [] : whisky.value.regions).map(r => ({ key: `region-${r.slug}`, label: r.name, to: `/countries/${r.country.slug}/${r.slug}` })),
+  ...whisky.value.countries.map(c => ({ key: `country-${c.slug}`, label: c.name, to: `/countries/${c.slug}` })),
+]);
 const single = computed(() => (whisky.value.isBlend ? undefined : whisky.value.distilleries[0]));
-const distilleryPlace = (d: DistilleryRef) => [d.region?.name, d.country?.name].filter(Boolean).join(', ');
+const hasPlace = (d: DistilleryRef) => Boolean(d.region || d.country);
 
 usePageSeo({
   title: whisky.value.name,
-  description: `${whisky.value.name} by ${whisky.value.brand ?? whisky.value.distilleries.map(d => d.name).join(', ')}.`,
+  description: whisky.value.summary ?? `${whisky.value.name} by ${whisky.value.brand?.name ?? whisky.value.distilleries.map(d => d.name).join(', ')}.`,
   image: whisky.value.image,
   seo: whisky.value,
 });
@@ -20,9 +23,13 @@ usePageSeo({
   <div class="container-page py-8 lg:py-12">
     <Breadcrumbs :items="crumbs" />
     <p class="label-mono mt-6 text-sherry">
-      <template v-if="whisky.brand">
-        {{ whisky.brand }}
-      </template>
+      <NuxtLink
+        v-if="whisky.brand"
+        :to="`/brands/${whisky.brand.slug}`"
+        class="hover:underline"
+      >
+        {{ whisky.brand.name }}
+      </NuxtLink>
       <NuxtLink
         v-else-if="single"
         :to="`/distilleries/${single.slug}`"
@@ -30,16 +37,45 @@ usePageSeo({
       >
         {{ single.name }}
       </NuxtLink>
-      <template v-if="place">
+      <template v-if="placeLinks.length">
         <template v-if="whisky.brand || single">
           ·
         </template>
-        {{ place }}
+        <template
+          v-for="(place, index) in placeLinks"
+          :key="place.key"
+        >
+          <template v-if="index">
+            ,
+          </template><NuxtLink
+            :to="place.to"
+            class="hover:underline"
+          >{{ place.label }}</NuxtLink>
+        </template>
       </template>
     </p>
     <h1 class="mt-2 text-4xl font-bold">
       {{ whisky.name }}
     </h1>
+    <p
+      v-if="whisky.brand?.company || whisky.bottler"
+      class="mt-2 text-sm text-smoke"
+    >
+      <template v-if="whisky.brand?.company">
+        {{ whisky.brand.name }} is part of <CompanyLink
+          :company="whisky.brand.company"
+          class="text-sherry"
+        />.
+      </template>
+      <template v-if="whisky.bottler">
+        Bottled by {{ whisky.bottler.name }}<template v-if="whisky.bottler.company">
+          (<CompanyLink
+            :company="whisky.bottler.company"
+            class="text-sherry"
+          />)
+        </template>.
+      </template>
+    </p>
     <ul class="mt-4 flex flex-wrap gap-2 font-mono text-sm">
       <li
         v-if="whisky.isBlend"
@@ -78,25 +114,54 @@ usePageSeo({
         ABV unknown
       </li>
     </ul>
-    <ul
+    <div
       v-if="whisky.casks.length"
-      class="mt-3 flex flex-wrap gap-1.5"
-      aria-label="Casks"
+      class="mt-3 flex flex-wrap items-center gap-1.5"
     >
-      <li
-        v-for="cask in whisky.casks"
-        :key="cask"
-        class="dram"
+      <span class="label-mono mr-1 text-smoke">Cask</span>
+      <ul
+        class="contents"
+        aria-label="Casks"
       >
-        {{ caskLabel(cask) }}
-      </li>
-    </ul>
+        <li
+          v-for="cask in whisky.casks"
+          :key="cask"
+          class="dram"
+        >
+          {{ caskLabel(cask) }}
+        </li>
+      </ul>
+    </div>
     <EmptyNote
       v-else
       class="mt-3 text-sm"
     >
       Casks unknown
     </EmptyNote>
+    <div
+      v-if="whisky.caskFinish.length"
+      class="mt-2 flex flex-wrap items-center gap-1.5"
+    >
+      <span class="label-mono mr-1 text-smoke">Cask finish</span>
+      <ul
+        class="contents"
+        aria-label="Cask finish"
+      >
+        <li
+          v-for="finish in whisky.caskFinish"
+          :key="finish"
+          class="dram"
+        >
+          {{ caskLabel(finish) }}
+        </li>
+      </ul>
+    </div>
+
+    <RichText
+      v-if="whisky.description"
+      :html="whisky.description"
+      class="mt-6"
+    />
 
     <CoverImage
       :src="whisky.image"
@@ -109,7 +174,8 @@ usePageSeo({
       :image-width="1200"
       :image-height="675"
       sizes="sm:100vw md:100vw lg:1100px"
-      class="mt-6 rounded-card"
+      :class="whisky.description ? 'mt-8' : 'mt-6'"
+      class="rounded-card"
     />
 
     <section
@@ -139,10 +205,14 @@ usePageSeo({
             {{ distillery.name }}
           </NuxtLink>
           <p
-            v-if="distilleryPlace(distillery)"
+            v-if="hasPlace(distillery)"
             class="mt-1 text-sm text-smoke"
           >
-            {{ distilleryPlace(distillery) }}
+            <PlaceLinks
+              :region="distillery.region"
+              :country="distillery.country"
+              separator=", "
+            />
           </p>
         </li>
       </ul>
@@ -157,9 +227,13 @@ usePageSeo({
           {{ single.name }}
         </NuxtLink>
         <span
-          v-if="distilleryPlace(single)"
+          v-if="hasPlace(single)"
           class="text-smoke"
-        > · {{ distilleryPlace(single) }}</span>
+        > · <PlaceLinks
+          :region="single.region"
+          :country="single.country"
+          separator=", "
+        /></span>
       </p>
     </section>
 

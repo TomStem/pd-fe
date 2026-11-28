@@ -4,8 +4,8 @@ import { distilleryFilterGroups, distillerySearchText } from '../app/utils/disti
 
 const scotland = { slug: 'scotland', name: 'Scotland', flag: undefined };
 const japan = { slug: 'japan', name: 'Japan', flag: undefined };
-const distillery = (slug: string, country: typeof scotland, region?: string, visitable?: boolean) =>
-  ({ slug, name: slug, country, region: region ? { slug: region, name: region, country } : undefined, visitable }) as DistilleryView;
+const distillery = (slug: string, country: typeof scotland, region?: string, visitable?: boolean, extra: Partial<DistilleryView> = {}) =>
+  ({ slug, name: slug, country, region: region ? { slug: region, name: region, country } : undefined, visitable, brands: [], ...extra }) as DistilleryView;
 
 const distilleries = [
   distillery('ardbeg', scotland, 'islay', true),
@@ -47,5 +47,27 @@ describe('distillery search text', () => {
   it('covers name, town, region and country', () => {
     expect(distillerySearchText({ ...distilleries[0]!, town: 'Port Ellen' } as DistilleryView)).toEqual(['ardbeg', 'Port Ellen', 'islay', 'Scotland']);
     expect(distillerySearchText(distilleries[2]!)).toEqual(['oban', 'Scotland']);
+  });
+});
+
+describe('company and brand facets', () => {
+  const suntory = { slug: 'suntory', name: 'Suntory' };
+  const diageo = { slug: 'diageo', name: 'Diageo' };
+  const brand = (slug: string) => ({ slug, name: slug.toUpperCase(), whiskyCount: 1 });
+  const grouped = [
+    distillery('yamazaki', japan, undefined, undefined, { company: suntory as DistilleryView['company'], brands: [brand('yama')] }),
+    distillery('lagavulin', scotland, undefined, undefined, { company: diageo as DistilleryView['company'], brands: [brand('lag'), brand('yama')] }),
+    distillery('oban', scotland),
+  ];
+
+  it('offers companies and brands, and hides a group with fewer than two options', () => {
+    expect(options(grouped)).toMatchObject({ company: [['diageo', 1], ['suntory', 1]], brand: [['lag', 1], ['yama', 2]] });
+    expect(Object.keys(options(grouped.slice(0, 1)))).not.toContain('company');
+  });
+
+  it('filters by company or by any of its brands and searches both', () => {
+    expect(filterItems(grouped, distilleryFilterGroups, { company: ['diageo'] }).map(d => d.slug)).toEqual(['lagavulin']);
+    expect(filterItems(grouped, distilleryFilterGroups, { brand: ['yama'] }).map(d => d.slug)).toEqual(['yamazaki', 'lagavulin']);
+    expect(distillerySearchText(grouped[1]!)).toEqual(['lagavulin', 'Scotland', 'Diageo', 'LAG', 'YAMA']);
   });
 });

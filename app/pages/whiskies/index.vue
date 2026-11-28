@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const whiskies = await useContentFetch<WhiskyView[]>('/api/whiskies');
+useSectionTrail();
 usePageSeo({ title: 'Whiskies', description: 'The whiskies from our tastings, with tasting notes and reviews.' });
 
 const { choice: sort, setChoice: setSort } = useChoiceParam('sort', whiskySorts);

@@ -2,9 +2,10 @@
 const links = [
   { label: 'Tastings', to: '/tastings' },
   { label: 'Trips', to: '/trips' },
-  { label: 'Countries', to: '/countries' },
-  { label: 'Distilleries', to: '/distilleries' },
   { label: 'Whiskies', to: '/whiskies' },
+  { label: 'Brands', to: '/brands' },
+  { label: 'Distilleries', to: '/distilleries' },
+  { label: 'Countries', to: '/countries' },
   { label: 'About', to: '/about' },
 ];
 
@@ -12,7 +13,10 @@ const route = useRoute();
 const open = ref(false);
 const toggle = useTemplateRef<HTMLButtonElement>('toggle');
 
-watch(() => route.fullPath, () => (open.value = false));
+watch(
+  () => route.fullPath,
+  () => (open.value = false),
+);
 
 function onEscape() {
   if (!open.value) return;
@@ -26,7 +30,9 @@ function onEscape() {
     class="dark-zone sticky top-0 z-40 border-b border-ember bg-peat text-malt"
     @keydown.esc="onEscape"
   >
-    <div class="container-page flex flex-wrap items-center gap-x-2 gap-y-3 py-3 md:flex-nowrap">
+    <div
+      class="container-page flex flex-wrap items-center gap-x-2 gap-y-3 py-3 md:flex-nowrap"
+    >
       <NuxtLink
         to="/"
         class="mr-auto rounded-md"

@@ -2,7 +2,10 @@
 const props = defineProps<{ trip: TripView; priority?: boolean }>();
 
 const primaryRegion = computed(() => props.trip.regions[0]);
-const tag = computed(() => [primaryRegion.value?.name, `${tripLength(props.trip.startDate, props.trip.endDate)} dagen`].filter(Boolean).join(' · '));
+const tags = computed(() => [
+  primaryRegion.value && { label: primaryRegion.value.name, to: `/countries/${primaryRegion.value.country.slug}/${primaryRegion.value.slug}` },
+  `${tripLength(props.trip.startDate, props.trip.endDate)} days`,
+]);
 </script>
 
 <template>
@@ -11,12 +14,18 @@ const tag = computed(() => [primaryRegion.value?.name, `${tripLength(props.trip.
       :src="trip.image"
       :alt="trip.title"
       :slugs="[primaryRegion?.slug, primaryRegion?.country.slug]"
-      :tags="[tag]"
+      :tags="tags"
       :priority="priority"
       height-class="h-40"
     />
     <div class="flex flex-1 flex-col p-4">
-      <h3 class="text-lg font-bold">
+      <p
+        v-if="trip.country"
+        class="label-mono text-sherry"
+      >
+        <CountryLink :country="trip.country" />
+      </p>
+      <h3 class="mt-1 text-lg font-bold">
         <NuxtLink
           :to="`/trips/${trip.slug}`"
           class="stretched-link"

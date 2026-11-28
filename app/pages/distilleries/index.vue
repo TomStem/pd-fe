@@ -1,8 +1,11 @@
 <script setup lang="ts">
 const distilleries = await useContentFetch<DistilleryView[]>('/api/distilleries');
+useSectionTrail();
 usePageSeo({ title: 'Distilleries', description: 'All distilleries on the map and in the list, filterable by country, region and visiting.' });
 
-const filters = useFacetFilters(distilleries, distilleryFilterGroups, distillerySearchText);
+const { choice: sort, setChoice: setSort } = useChoiceParam('sort', distillerySorts);
+const sorted = computed(() => sortDistilleries(distilleries.value, sort.value));
+const filters = useFacetFilters(sorted, distilleryFilterGroups, distillerySearchText);
 </script>
 
 <template>
@@ -18,6 +21,18 @@ const filters = useFacetFilters(distilleries, distilleryFilterGroups, distillery
       search-label="Search distilleries"
       :count-label="`${filters.visible.length} ${filters.visible.length === 1 ? 'distillery' : 'distilleries'}`"
     >
+      <template
+        v-if="distilleries.length > 1"
+        #toolbar
+      >
+        <SortSelect
+          class="ml-auto"
+          :model-value="sort"
+          :options="distillerySorts"
+          @update:model-value="setSort"
+        />
+      </template>
+
       <template #default="{ hasGroups }">
         <DistilleryMap
           v-if="filters.visible.length"

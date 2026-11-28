@@ -3,8 +3,8 @@ const route = useRoute();
 const data = await useContentFetch<TripDetail>(`/api/trips/${route.params.slug}`);
 const trip = computed(() => data.value.trip);
 
-const crumbs = computed(() => [{ label: 'Trips', to: '/trips' }, { label: trip.value.title }]);
-const countries = computed(() => [...new Map(trip.value.regions.map(r => [r.country.slug, r.country])).values()]);
+const crumbs = useBreadcrumbTrail([{ label: 'Trips', path: '/trips' }, { label: trip.value.title, path: '' }]);
+const countries = computed(() => [...new Map([trip.value.country, ...trip.value.regions.map(r => r.country)].filter(c => c !== undefined).map(c => [c.slug, c])).values()]);
 
 usePageSeo({
   title: trip.value.title,
@@ -146,10 +146,44 @@ usePageSeo({
           Duration
         </dt>
         <dd>{{ tripLength(trip.startDate, trip.endDate) }} days</dd>
+        <template v-if="countries.length">
+          <dt class="text-smoke">
+            {{ countries.length > 1 ? 'Countries' : 'Country' }}
+          </dt>
+          <dd>
+            <template
+              v-for="(country, index) in countries"
+              :key="country.slug"
+            >
+              <template v-if="index">
+                ,
+              </template>
+              <NuxtLink
+                :to="`/countries/${country.slug}`"
+                class="text-sherry hover:underline"
+              >
+                <span aria-hidden="true">{{ country.flag }}</span> {{ country.name }}
+              </NuxtLink>
+            </template>
+          </dd>
+        </template>
         <dt class="text-smoke">
           Regions
         </dt>
-        <dd>{{ trip.regions.map(r => r.name).join(', ') }}</dd>
+        <dd>
+          <template
+            v-for="(region, index) in trip.regions"
+            :key="region.slug"
+          >
+            <template v-if="index">
+              ,
+            </template>
+            <NuxtLink
+              :to="`/countries/${region.country.slug}/${region.slug}`"
+              class="text-sherry hover:underline"
+            >{{ region.name }}</NuxtLink>
+          </template>
+        </dd>
         <dt class="text-smoke">
           Distilleries
         </dt>

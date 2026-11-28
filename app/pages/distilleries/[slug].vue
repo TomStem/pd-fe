@@ -6,11 +6,9 @@ const country = computed(() => distillery.value.country);
 const region = computed(() => distillery.value.region);
 const single = computed(() => [distillery.value]);
 
-const crumbs = computed(() => [
-  { label: 'Distilleries', to: '/distilleries' },
-  { label: country.value.name, to: `/countries/${country.value.slug}` },
-  ...(region.value ? [{ label: region.value.name, to: `/countries/${country.value.slug}/${region.value.slug}` }] : []),
-  { label: distillery.value.name },
+const crumbs = useBreadcrumbTrail([
+  { label: 'Distilleries', path: '/distilleries' },
+  { label: distillery.value.name, path: '' },
 ]);
 
 usePageSeo({
@@ -57,6 +55,30 @@ usePageSeo({
       />
 
       <section
+        v-if="distillery.photos.length"
+        class="mt-10"
+        aria-labelledby="photos-heading"
+      >
+        <h2
+          id="photos-heading"
+          class="text-2xl font-bold"
+        >
+          Photos
+        </h2>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          <BlurImage
+            v-for="photo in distillery.photos"
+            :key="photo"
+            :src="photo"
+            :alt="`Photo of ${distillery.name}`"
+            :width="800"
+            :height="600"
+            class="aspect-[4/3] rounded-card"
+          />
+        </div>
+      </section>
+
+      <section
         class="mt-10"
         aria-labelledby="whiskies-heading"
       >
@@ -82,6 +104,44 @@ usePageSeo({
         >
           No whiskies from this distillery yet.
         </EmptyNote>
+      </section>
+
+      <section
+        v-if="distillery.brands.length"
+        class="mt-10"
+        aria-labelledby="brands-heading"
+      >
+        <h2
+          id="brands-heading"
+          class="text-2xl font-bold"
+        >
+          Brands
+        </h2>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+          <li
+            v-for="brand in distillery.brands"
+            :key="brand.slug"
+            class="card flex items-center gap-3 p-3"
+          >
+            <div class="relative aspect-[8/3] w-24 shrink-0 overflow-hidden rounded-lg border border-line">
+              <BrandLogo
+                :name="brand.name"
+                :logo="brand.logo"
+              />
+            </div>
+            <div class="min-w-0">
+              <NuxtLink
+                :to="`/brands/${brand.slug}`"
+                class="stretched-link font-bold"
+              >
+                {{ brand.name }}
+              </NuxtLink>
+              <p class="text-sm text-smoke">
+                {{ whiskyCountLabel(brand.whiskyCount) }}
+              </p>
+            </div>
+          </li>
+        </ul>
       </section>
 
       <section
@@ -148,12 +208,12 @@ usePageSeo({
             {{ region ? 'Region' : 'Country' }}
           </dt>
           <dd>
-            <NuxtLink
-              :to="region ? `/countries/${country.slug}/${region.slug}` : `/countries/${country.slug}`"
-              class="text-sherry hover:underline"
-            >
-              {{ region ? `${region.name}, ${country.name}` : country.name }}
-            </NuxtLink>
+            <PlaceLinks
+              :region="region"
+              :country="country"
+              separator=", "
+              class="text-sherry"
+            />
           </dd>
           <dt class="text-smoke">
             Town
@@ -185,6 +245,20 @@ usePageSeo({
             <dd>{{ distillery.visitable ? 'Yes' : 'No' }}</dd>
           </template>
           <dt class="text-smoke">
+            Company
+          </dt>
+          <dd>
+            <template v-if="distillery.company">
+              <CompanyLink
+                :company="distillery.company"
+                class="text-sherry"
+              />
+            </template>
+            <EmptyNote v-else>
+              Unknown
+            </EmptyNote>
+          </dd>
+          <dt class="text-smoke">
             Website
           </dt>
           <dd>
@@ -193,8 +267,8 @@ usePageSeo({
               :href="distillery.website"
               class="break-all text-sherry hover:underline"
               target="_blank"
-              rel="noopener"
-            >{{ distillery.website.replace(/^https?:\/\/(www\.)?/, '') }}</a>
+              rel="noopener noreferrer"
+            >{{ distillery.website.replace(/^https?:\/\/(www\.)?/, '') }}<span class="sr-only"> (opens in a new tab)</span></a>
             <EmptyNote v-else>
               Unknown
             </EmptyNote>

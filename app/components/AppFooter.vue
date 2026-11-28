@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const year = new Date().getFullYear();
+const year = clubYear();
 </script>
 
 <template>
@@ -14,7 +14,7 @@ const year = new Date().getFullYear();
           <LogoMark />
         </NuxtLink>
         <p class="mt-3 max-w-xs text-sm">
-          Bad decisions. Good whisky.
+          Pour decisions. Good whisky.
         </p>
       </div>
       <nav aria-label="Explore">
@@ -37,8 +37,8 @@ const year = new Date().getFullYear();
           <li>
             <NuxtLink
               class="hover:text-white"
-              to="/countries"
-            >Countries</NuxtLink>
+              to="/brands"
+            >Brands</NuxtLink>
           </li>
           <li>
             <NuxtLink
@@ -51,6 +51,12 @@ const year = new Date().getFullYear();
               class="hover:text-white"
               to="/whiskies"
             >Whiskies</NuxtLink>
+          </li>
+          <li>
+            <NuxtLink
+              class="hover:text-white"
+              to="/countries"
+            >Countries</NuxtLink>
           </li>
         </ul>
       </nav>
@@ -83,9 +89,12 @@ const year = new Date().getFullYear();
       </nav>
     </div>
     <div class="border-t border-ember">
-      <div class="container-page flex flex-wrap justify-between gap-2 py-5 text-xs">
+      <div
+        class="container-page flex flex-wrap justify-between gap-2 py-5 text-xs"
+      >
         <span>© {{ year }} Pour Decisions</span>
-        <span>Brands and distilleries mentioned belong to their owners; we are not affiliated with them.</span>
+        <span>Brands and distilleries mentioned belong to their owners; we are not
+          affiliated with them.</span>
       </div>
     </div>
   </footer>

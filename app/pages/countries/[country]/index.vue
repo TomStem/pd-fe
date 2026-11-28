@@ -3,7 +3,7 @@ const route = useRoute();
 const data = await useContentFetch<CountryDetail>(`/api/countries/${route.params.country}`);
 const country = computed(() => data.value.country);
 
-const crumbs = computed(() => [{ label: 'Countries', to: '/countries' }, { label: country.value.name }]);
+const crumbs = useBreadcrumbTrail([{ label: 'Countries', path: '/countries' }, { label: country.value.name, path: '' }]);
 
 usePageSeo({
   title: country.value.name,

@@ -3,11 +3,11 @@ const route = useRoute();
 const data = await useContentFetch<TastingDetail>(`/api/tastings/${route.params.slug}`);
 const tasting = computed(() => data.value.tasting);
 
-const crumbs = computed(() => [{ label: 'Tastings', to: '/tastings' }, { label: tasting.value.title }]);
+const crumbs = useBreadcrumbTrail([{ label: 'Tastings', path: '/tastings' }, { label: tastingHeading(tasting.value), path: '' }]);
 const siteUrl = useSiteConfig().url;
 
 usePageSeo({
-  title: tasting.value.title,
+  title: tastingHeading(tasting.value),
   description: tasting.value.summary,
   image: tasting.value.image,
   seo: tasting.value,
@@ -18,7 +18,7 @@ const eventJsonLd = computed(() => {
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
-    'name': t.title,
+    'name': tastingHeading(t),
     'description': t.summary,
     'startDate': t.date,
     'eventStatus': 'https://schema.org/EventScheduled',
@@ -46,7 +46,12 @@ useHead({
     <div>
       <Breadcrumbs :items="crumbs" />
       <p class="label-mono mt-6 text-sherry">
-        {{ tasting.isUpcoming ? 'Upcoming tasting' : 'Past tasting' }}
+        <TastingNumber
+          :tasting="tasting"
+          prefix="Tasting "
+        />{{ tasting.isUpcoming ? 'Upcoming' : 'Past' }}<template v-if="tasting.number === undefined">
+          tasting
+        </template>
       </p>
       <h1 class="mt-2 text-4xl font-bold">
         {{ tasting.title }}
@@ -88,7 +93,7 @@ useHead({
 
       <CoverImage
         :src="tasting.image"
-        :alt="tasting.title"
+        :alt="tastingHeading(tasting)"
         height-class="aspect-[8/3]"
         :image-width="1200"
         :image-height="450"
@@ -174,7 +179,7 @@ useHead({
           v-for="photo in tasting.photos"
           :key="photo"
           :src="photo"
-          :alt="`Photo of ${tasting.title}`"
+          :alt="`Photo of ${tastingHeading(tasting)}`"
           :width="800"
           :height="600"
           class="aspect-[4/3] rounded-card"

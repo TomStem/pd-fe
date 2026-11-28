@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContentStore } from '#shared/types/content';
 import { loadFixtureStore } from '../server/utils/content/fixtures';
 import {
-  getCountries, getCountryDetail, getDistilleryDetail, getHome, getRegionDetail, getTastings, getTrips, getWhiskyDetail,
+  getBrand, getBrands, getCompanies, getCompany, getCountries, getCountryDetail, getDistilleryDetail, getHome, getRegionDetail, getSitemapPaths, getTastings, getTrips, getWhiskies, getWhiskyDetail,
 } from '../server/utils/content/queries';
 import { placeTag, tastingPlaces } from '../app/utils/places';
 import { isUpcoming } from '../shared/utils/events';
@@ -42,6 +42,27 @@ describe('queries', () => {
     expect(home.latestTasting?.slug).toBe('turf-of-geen-turf');
     expect(home.tastings.map(t => t.slug)).toEqual(['turf-of-geen-turf', 'raad-de-dram', 'speyside-sherrybommen']);
     expect(home.trips.map(t => t.slug)).toEqual(['japan-van-yamazaki-tot-yoichi', 'islay-pelgrimage']);
+  });
+
+  it('shows the 3 most recently added whiskies, newest first', () => {
+    expect(getHome(store, now).latestWhiskies.map(w => w.slug)).toEqual(['harbour-lights-no-3', 'foggy-quay-smoke-and-sherry', 'chichibu-first-ten']);
+  });
+
+  it('only lists whiskies the whisky list shows, even when a hidden one is the newest', () => {
+    const w = store.whiskies[0]!;
+    const hidden = { ...w, slug: 'dangling', name: 'Dangling', distillerySlugs: ['nowhere'], addedAt: '2030-01-01T00:00:00Z' };
+    const home = getHome({ ...store, whiskies: [...store.whiskies, hidden] }, now);
+    expect(home.latestWhiskies.map(x => x.slug)).not.toContain('dangling');
+    expect(home.latestWhiskies.every(x => getWhiskies(store).some(y => y.slug === x.slug))).toBe(true);
+  });
+
+  it('sorts undated whiskies last, by name, and returns fewer than 3 when fewer exist', () => {
+    const [a, b, c] = store.whiskies;
+    const undated = (x: typeof a, name: string) => ({ ...x!, name, slug: name.toLowerCase(), addedAt: undefined });
+    const few = { ...store, whiskies: [undated(a, 'Zed'), { ...b!, addedAt: '2026-01-01T00:00:00Z' }, undated(c, 'Alpha')] };
+    expect(getHome(few, now).latestWhiskies.map(x => x.name)).toEqual([b!.name, 'Alpha', 'Zed']);
+    expect(getHome({ ...store, whiskies: [b!] }, now).latestWhiskies).toHaveLength(1);
+    expect(getHome({ ...store, whiskies: [] }, now).latestWhiskies).toEqual([]);
   });
 
   it('counts what exists for the home stats', () => {
@@ -153,6 +174,12 @@ describe('queries', () => {
     expect(detail.tastings.map(t => t.slug)).toEqual(['turf-of-geen-turf']);
     expect(detail.siblings.map(w => w.slug)).toEqual(['foggy-quay-smoke-and-sherry']);
     expect(getWhiskyDetail(store, 'nope', now)).toBeUndefined();
+    const described = getWhiskyDetail(store, 'ardbeg-10', now)!.whisky;
+    expect(described.description).toContain('<strong>instapper');
+    expect(described.description).toContain('<a href="/distilleries/ardbeg">');
+    expect(described.summary).toMatch(/^Ardbeg 10 is de instapper onder de Islay-whisky's/);
+    expect(described.summary).not.toContain('<');
+    expect(getWhiskyDetail(store, 'laphroaig-10', now)!.whisky).toMatchObject({ description: '', summary: undefined });
   });
 
   it('lists at most three other whiskies of the distillery as siblings, and tastings newest first', () => {
@@ -181,7 +208,7 @@ describe('blends', () => {
   const view = (slug: string) => getWhiskyDetail(store, slug, now)!;
 
   it('treats a whisky with more than one distillery as a blend', () => {
-    expect(view('foggy-quay-smoke-and-sherry').whisky).toMatchObject({ isBlend: true, brand: 'Foggy Quay' });
+    expect(view('foggy-quay-smoke-and-sherry').whisky).toMatchObject({ isBlend: true, brand: { slug: 'foggy-quay', name: 'Foggy Quay', company: undefined } });
     expect(view('foggy-quay-smoke-and-sherry').whisky.distilleries.map(d => d.slug)).toEqual(['ardbeg', 'glenfarclas', 'springbank']);
     expect(view('harbour-lights-no-3').whisky.brand).toBeUndefined();
     expect(view('ardbeg-10').whisky).toMatchObject({ isBlend: false });
@@ -206,7 +233,7 @@ describe('blends', () => {
   });
 
   it('shows other whiskies of the same brand first, otherwise those that share a distillery', () => {
-    const sibling = { ...store.whiskies.find(w => w.slug === 'harbour-lights-no-3')!, slug: 'foggy-quay-2', brand: 'foggy QUAY' };
+    const sibling = { ...store.whiskies.find(w => w.slug === 'harbour-lights-no-3')!, slug: 'foggy-quay-2', brandSlug: 'foggy-quay' };
     const branded: ContentStore = { ...store, whiskies: [...store.whiskies, sibling] };
     expect(getWhiskyDetail(branded, 'foggy-quay-smoke-and-sherry', now)!.siblings.map(w => w.slug)).toEqual(['foggy-quay-2']);
     expect(getWhiskyDetail(store, 'foggy-quay-smoke-and-sherry', now)!.siblings.map(w => w.slug)).toEqual(['ardbeg-10', 'glenfarclas-15', 'springbank-10']);
@@ -228,6 +255,9 @@ describe('blends', () => {
 describe('home countries', () => {
   const country = (slug: string, name: string) => ({ slug, name, intro: '' });
   const base: ContentStore = {
+    companies: [],
+    brands: [],
+    bottlers: [],
     countries: [
       country('zweden', 'Zweden'),
       country('region-only', 'Regio'),
@@ -240,8 +270,8 @@ describe('home countries', () => {
       { slug: 'r-regio', name: 'R1', countrySlug: 'region-only', intro: '', flavourProfile: [] },
       { slug: 'r-tasting', name: 'R2', countrySlug: 'tasting-only', intro: '', flavourProfile: [] },
     ],
-    distilleries: [{ slug: 'd', name: 'D', countrySlug: 'whisky-only', story: '' }],
-    whiskies: [{ slug: 'w', name: 'W', distillerySlugs: ['d'], isNas: true, casks: [], notes: '' }],
+    distilleries: [{ slug: 'd', name: 'D', countrySlug: 'whisky-only', story: '', photos: [] }],
+    whiskies: [{ slug: 'w', name: 'W', distillerySlugs: ['d'], isNas: true, casks: [], caskFinish: [], description: '', notes: '' }],
     reviews: [],
     tastings: [
       { slug: 't1', title: 'T1', date: '2020-01-01T20:00:00+01:00', whiskySlugs: [], countrySlugs: [], regionSlugs: ['r-tasting'], description: '', photos: [] },
@@ -250,19 +280,120 @@ describe('home countries', () => {
     trips: [],
   };
 
-  it('lists only countries with content, alphabetically and case-insensitively', () => {
-    expect(getHome(base, now).countries.map(c => c.slug)).toEqual(['tasting-only', 'direct', 'region-only', 'whisky-only']);
+  it('counts only countries with content', () => {
+    expect(getHome(base, now).stats.countries).toBe(4);
   });
 
   it('counts each kind of content separately', () => {
-    const only = (patch: Partial<ContentStore>) => getHome({ ...base, regions: [], distilleries: [], whiskies: [], tastings: [], ...patch }, now).countries.map(c => c.slug);
-    expect(only({ regions: [base.regions[0]!] })).toEqual(['region-only']);
-    expect(only({ distilleries: base.distilleries })).toEqual(['whisky-only']);
-    expect(only({ whiskies: base.whiskies, distilleries: base.distilleries })).toEqual(['whisky-only']);
-    expect(only({ tastings: [base.tastings[1]!] })).toEqual(['direct']);
+    const only = (patch: Partial<ContentStore>) => getHome({ ...base, regions: [], distilleries: [], whiskies: [], tastings: [], ...patch }, now).stats.countries;
+    expect(only({ regions: [base.regions[0]!] })).toBe(1);
+    expect(only({ distilleries: base.distilleries })).toBe(1);
+    expect(only({ whiskies: base.whiskies, distilleries: base.distilleries })).toBe(1);
+    expect(only({ tastings: [base.tastings[1]!] })).toBe(1);
   });
 
   it('keeps all countries on the countries page, sorted too', () => {
     expect(getCountries(base).map(c => c.name)).toEqual(['Évora', 'Ierland', 'Leeg', 'Regio', 'whisky', 'Zweden']);
+  });
+});
+
+describe('brands, companies and bottlers', () => {
+  const view = (slug: string) => getWhiskyDetail(store, slug, now)!;
+
+  it('resolves the brand with its company and country on the whisky', () => {
+    expect(view('yamazaki-12').whisky.brand).toMatchObject({
+      slug: 'yamazaki',
+      name: 'Yamazaki',
+      country: { slug: 'japan' },
+      company: { slug: 'suntory-global-spirits', name: 'Suntory Global Spirits' },
+    });
+    expect(view('ardbeg-10').whisky.brand).toBeUndefined();
+    expect(view('foggy-quay-smoke-and-sherry').whisky.brand!.company).toBeUndefined();
+  });
+
+  it('exposes the bottler on the whisky only', () => {
+    expect(view('harbour-lights-no-3').whisky.bottler).toMatchObject({ slug: 'harbour-lights-bottling', country: { slug: 'schotland' } });
+    expect(view('ardbeg-10').whisky.bottler).toBeUndefined();
+  });
+
+  it('lists brands with whisky count, country and company, by name', () => {
+    const brands = getBrands(store);
+    expect(brands.map(b => [b.slug, b.whiskyCount])).toEqual([['buffalo-trace', 1], ['foggy-quay', 1], ['lagavulin', 1], ['yamazaki', 1]]);
+    expect(brands.find(b => b.slug === 'lagavulin')).toMatchObject({ company: { slug: 'diageo' }, country: { slug: 'schotland' } });
+  });
+
+  it('derives the distilleries of a brand from its whiskies', () => {
+    expect(getBrand(store, 'foggy-quay')!.brand.distilleries.map(d => d.slug)).toEqual(['ardbeg', 'glenfarclas', 'springbank']);
+    expect(getBrand(store, 'yamazaki')!.whiskies.map(w => w.slug)).toEqual(['yamazaki-12']);
+    expect(getBrand(store, 'foggy-quay')!.distilleries.map(d => [d.slug, d.country.slug])).toEqual([['ardbeg', 'schotland'], ['glenfarclas', 'schotland'], ['springbank', 'schotland']]);
+    expect(getBrand(store, 'nope')).toBeUndefined();
+  });
+
+  it('hides brands without a showable whisky', () => {
+    const orphaned: ContentStore = { ...store, whiskies: store.whiskies.filter(w => w.brandSlug !== 'yamazaki') };
+    expect(getBrands(orphaned).map(b => b.slug)).not.toContain('yamazaki');
+    expect(getBrand(orphaned, 'yamazaki')).toBeUndefined();
+    expect(getSitemapPaths(orphaned)).not.toContain('/brands/yamazaki');
+    expect(getSitemapPaths(store)).toContain('/brands/yamazaki');
+  });
+
+  it('gives a distillery its company, gallery and the brands of its whiskies with counts', () => {
+    const yamazaki = getDistilleryDetail(store, 'yamazaki', now)!.distillery;
+    expect(yamazaki).toMatchObject({ company: { slug: 'suntory-global-spirits' }, photos: ['/placeholder-photo.svg', '/placeholder-photo.svg'] });
+    expect(yamazaki.brands).toEqual([expect.objectContaining({ slug: 'yamazaki', whiskyCount: 1 })]);
+    expect(getDistilleryDetail(store, 'ardbeg', now)!.distillery.brands.map(b => [b.slug, b.whiskyCount])).toEqual([['foggy-quay', 1]]);
+    expect(getDistilleryDetail(store, 'chichibu', now)!.distillery).toMatchObject({ company: undefined, brands: [], photos: [] });
+  });
+
+  it('lists companies with a page: with a showable brand or distillery, by name', () => {
+    const companies = getCompanies(store);
+    expect(companies.map(c => [c.slug, c.brandCount, c.distilleryCount])).toEqual([['diageo', 1, 1], ['suntory-global-spirits', 1, 1]]);
+    expect(getCompany(store, 'suntory-global-spirits')).toMatchObject({ website: 'https://www.suntory.com', brands: [{ slug: 'yamazaki' }], distilleries: [{ slug: 'yamazaki' }] });
+    expect(getSitemapPaths(store)).toEqual(expect.arrayContaining(['/companies/diageo', '/companies/suntory-global-spirits']));
+  });
+
+  it('hides a company that only has a bottler, or nothing showable', () => {
+    expect(getCompany(store, 'harbour-lights-group')).toBeUndefined();
+    expect(getCompany(store, 'nope')).toBeUndefined();
+    expect(getSitemapPaths(store)).not.toContain('/companies/harbour-lights-group');
+    expect(view('harbour-lights-no-3').whisky.bottler!.company).toMatchObject({ slug: 'harbour-lights-group', hasPage: false });
+    expect(view('yamazaki-12').whisky.brand!.company).toMatchObject({ slug: 'suntory-global-spirits', hasPage: true });
+  });
+
+  it('drops a brand-only company when its brand has no showable whisky, keeps one with a distillery', () => {
+    const noWhisky: ContentStore = { ...store, whiskies: store.whiskies.filter(w => w.brandSlug !== 'lagavulin') };
+    expect(getCompany(noWhisky, 'diageo')).toMatchObject({ brandCount: 0, distilleryCount: 1 });
+    const none: ContentStore = { ...noWhisky, distilleries: noWhisky.distilleries.filter(d => d.slug !== 'lagavulin') };
+    expect(getCompany(none, 'diageo')).toBeUndefined();
+  });
+
+  it('works without any companies, brands or bottlers', () => {
+    const bare: ContentStore = { ...store, companies: [], brands: [], bottlers: [] };
+    expect(getBrands(bare)).toEqual([]);
+    expect(getWhiskyDetail(bare, 'yamazaki-12', now)!.whisky.brand).toBeUndefined();
+    expect(getDistilleryDetail(bare, 'yamazaki', now)!.distillery).toMatchObject({ company: undefined, brands: [] });
+  });
+});
+
+describe('tastings and trips', () => {
+  const view = (slug: string) => getWhiskyDetail(store, slug, now)!;
+
+  it('carries the tasting number and keeps the title clean', () => {
+    expect(getTastings(store, now).map(t => [t.number, t.title])).toEqual([
+      [20, 'Islay Night: Rook & Zeewind'], [19, 'Turf of geen turf'], [18, 'Blind Tasting: Raad de Dram'], [17, 'Speyside Sherrybommen'], [16, 'Japanse Finesse'],
+    ]);
+  });
+
+  it('reads a naive fixture date as Amsterdam time', () => {
+    expect(getTastings(store, now)[0]!.date).toBe('2026-12-12T19:00:00.000Z');
+  });
+
+  it('resolves the country of a trip', () => {
+    expect(getTrips(store).map(t => t.country?.slug)).toEqual(['japan', 'schotland', 'schotland']);
+  });
+
+  it('carries cask finish on the whisky', () => {
+    expect(view('lagavulin-16').whisky.caskFinish).toEqual(['PX sherry']);
+    expect(view('ardbeg-10').whisky.caskFinish).toEqual([]);
   });
 });

@@ -6,9 +6,7 @@ const next = computed(() => home.value.nextTasting ?? home.value.latestTasting);
 const nextLabel = computed(() =>
   home.value.nextTasting ? 'Next tasting' : 'Latest tasting',
 );
-const nextPlaces = computed(
-  () => next.value && placeTag(tastingPlaces(next.value)),
-);
+const nextPlaces = computed(() => (next.value ? tastingPlaces(next.value).slice(0, 3) : []));
 const showTastings = computed(
   () => home.value.tastings.length > 0 || !next.value,
 );
@@ -50,7 +48,7 @@ const showTastings = computed(
           <div class="flex gap-4">
             <CoverImage
               :src="next.image"
-              :alt="next.title"
+              :alt="tastingHeading(next)"
               height-class="size-24"
               class="shrink-0 rounded-xl"
               :image-width="192"
@@ -64,7 +62,7 @@ const showTastings = computed(
             </CoverImage>
             <div class="min-w-0">
               <p class="label-mono text-amber">
-                {{ nextLabel }} · {{ formatDayMonth(next.date) }}
+                {{ nextLabel }} · <span class="whitespace-nowrap"><TastingNumber :tasting="next" />{{ formatDayMonth(next.date) }}</span>
               </p>
               <h2 class="mt-2 text-xl font-bold">
                 <NuxtLink
@@ -81,12 +79,24 @@ const showTastings = computed(
               </p>
             </div>
           </div>
-          <p
-            v-if="nextPlaces"
-            class="mt-3 text-sm text-amber"
+          <ul
+            v-if="nextPlaces.length"
+            class="mt-3 flex flex-wrap gap-x-2 text-sm text-amber"
+            aria-label="Places"
           >
-            {{ nextPlaces }}
-          </p>
+            <li
+              v-for="(place, index) in nextPlaces"
+              :key="place.key"
+            >
+              <NuxtLink
+                :to="place.to"
+                class="relative z-10 rounded-sm hover:underline"
+              >{{ place.label }}</NuxtLink><span
+                v-if="index < nextPlaces.length - 1"
+                aria-hidden="true"
+              > ·</span>
+            </li>
+          </ul>
           <span class="btn btn-primary mt-5">View details</span>
         </article>
       </template>
@@ -141,25 +151,26 @@ const showTastings = computed(
     </SectionBlock>
 
     <SectionBlock
-      title="Explore by country"
-      to="/countries"
-      link-label="All countries"
+      title="Latest whiskies"
+      to="/whiskies"
+      link-label="All whiskies"
     >
       <div
-        v-if="home.countries.length"
-        class="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4"
+        v-if="home.latestWhiskies.length"
+        class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
       >
-        <CountryCard
-          v-for="country in home.countries"
-          :key="country.slug"
-          :country="country"
+        <WhiskyCard
+          v-for="(whisky, index) in home.latestWhiskies"
+          :key="whisky.slug"
+          :whisky="whisky"
+          :priority="index === 0"
         />
       </div>
       <EmptyNote
         v-else
         class="mt-4"
       >
-        No countries with content yet.
+        No whiskies added yet.
       </EmptyNote>
     </SectionBlock>
 

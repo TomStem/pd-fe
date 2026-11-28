@@ -1,0 +1,35 @@
+[
+  {
+    "slug": "yamazaki",
+    "addedAt": "2026-09-05T10:00:00Z",
+    "name": "Yamazaki",
+    "logo": "/fixtures/logo-yamazaki.svg",
+    "countrySlug": "japan",
+    "companySlug": "suntory-global-spirits",
+    "founded": 1923,
+    "website": "https://www.suntory.com",
+    "description": "Het vlaggenschip van de Japanse whisky, gemaakt in de oudste malt-distillerie van het land."
+  },
+  {
+    "slug": "lagavulin",
+    "addedAt": "2026-10-12T09:00:00Z",
+    "name": "Lagavulin",
+    "logo": "/fixtures/logo-lagavulin.svg",
+    "countrySlug": "schotland",
+    "companySlug": "diageo",
+    "description": "Rokerige Islay-malts met een lange rijping."
+  },
+  {
+    "slug": "foggy-quay",
+    "addedAt": "2026-11-18T14:30:00Z",
+    "name": "Foggy Quay",
+    "countrySlug": "schotland",
+    "description": "Een eigen blend-merk dat malts van verschillende distilleries combineert."
+  },
+  {
+    "slug": "buffalo-trace",
+    "name": "Buffalo Trace",
+    "countrySlug": "verenigde-staten",
+    "description": "Bourbon uit Kentucky, zonder logo en zonder concern in onze fixtures."
+  }
+]

@@ -1,4 +1,6 @@
 import { byFixedOrder, facetValue, texts, type FacetValue, type FilterGroup } from './facetFilters';
+import { htmlToText } from '../../shared/utils/htmlText';
+import { addedSorts, isAddedSort, sortByAdded } from './sorting';
 import { caskLabel } from './whiskyLabels';
 
 const AGE_BUCKETS: FacetValue[] = [
@@ -32,7 +34,7 @@ export function ratingBuckets({ averageRating }: Pick<WhiskyView, 'averageRating
   return RATING_BUCKETS.filter(({ value }) => (value === '4-plus' && averageRating >= 4) || (value === '3-plus' && averageRating >= 3));
 }
 
-export const whiskySearchText = (w: WhiskyView) => texts(w.name, w.brand, ...w.distilleries.map(d => d.name), ...w.regions.map(r => r.name), ...w.countries.map(c => c.name), ...w.casks);
+export const whiskySearchText = (w: WhiskyView) => texts(w.name, w.brand?.name, ...w.distilleries.map(d => d.name), ...w.regions.map(r => r.name), ...w.countries.map(c => c.name), ...w.casks, ...w.caskFinish, htmlToText(w.description));
 
 const optional = <T>(value: T | undefined): T[] => (value === undefined ? [] : [value]);
 
@@ -43,12 +45,13 @@ const TYPES: FacetValue[] = [
 
 export const whiskyFilterGroups: FilterGroup<WhiskyView>[] = [
   { key: 'type', label: 'Type', values: w => [bucket(TYPES, w.isBlend ? 'blend' : 'single-distillery')], compare: byFixedOrder(TYPES.map(t => t.value)) },
-  { key: 'brand', label: 'Brand', values: w => optional(w.brand).filter(b => facetValue(b)).map(b => ({ value: facetValue(b), label: b })) },
+  { key: 'brand', label: 'Brand', values: w => optional(w.brand).map(b => ({ value: b.slug, label: b.name })) },
   { key: 'distillery', label: 'Distillery', values: w => w.distilleries.map(d => ({ value: d.slug, label: d.name.replace(/\s+distillery$/i, '') })) },
   { key: 'country', label: 'Country', values: w => w.countries.map(c => ({ value: c.slug, label: c.name })) },
   { key: 'region', label: 'Region', values: w => w.regions.map(r => ({ value: r.slug, label: r.name })) },
   { key: 'age', label: 'Age', values: w => optional(ageBucket(w)), compare: byFixedOrder(AGE_BUCKETS.map(b => b.value)) },
   { key: 'cask', label: 'Cask', values: w => w.casks.map(caskLabel).filter(label => facetValue(label)).map(label => ({ value: facetValue(label), label })) },
+  { key: 'cask-finish', label: 'Cask finish', values: w => w.caskFinish.map(caskLabel).filter(label => facetValue(label)).map(label => ({ value: facetValue(label), label })) },
   { key: 'rating', label: 'Rating', values: w => ratingBuckets(w), compare: byFixedOrder(RATING_BUCKETS.map(b => b.value)) },
 ];
 
@@ -57,6 +60,7 @@ export const whiskySorts = [
   { value: 'age', label: 'Age (high to low)' },
   { value: 'abv', label: 'ABV (high to low)' },
   { value: 'rating', label: 'Rating (high to low)' },
+  ...addedSorts,
 ] as const;
 
 export type WhiskySort = (typeof whiskySorts)[number]['value'];
@@ -68,6 +72,7 @@ const descending = (a: number | undefined, b: number | undefined) => (b ?? -Infi
 
 export function sortWhiskies(whiskies: WhiskyView[], sort: WhiskySort): WhiskyView[] {
   const byName = (a: WhiskyView, b: WhiskyView) => collator.compare(a.name, b.name);
+  if (isAddedSort(sort)) return sortByAdded(whiskies, sort, w => w.name);
   const compare: Record<WhiskySort, (a: WhiskyView, b: WhiskyView) => number> = {
     name: byName,
     age: (a, b) => descending(a.age, b.age) || byName(a, b),

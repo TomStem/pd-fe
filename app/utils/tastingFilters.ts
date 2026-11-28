@@ -1,5 +1,7 @@
 import { byValueDescending, texts, type FilterGroup } from './facetFilters';
 import { formatYear } from './format';
+import { addedSorts, isAddedSort, sortByAdded } from './sorting';
+import { tastingNumber } from './tastingHeading';
 
 /** Countries a tasting belongs to: linked directly or through any linked region. */
 function tastingCountries({ countries, regions }: Pick<TastingView, 'countries' | 'regions'>) {
@@ -8,7 +10,7 @@ function tastingCountries({ countries, regions }: Pick<TastingView, 'countries' 
 
 /** The place names of a tasting: its regions, their countries and the countries linked directly. */
 export const tastingSearchText = (t: TastingView) =>
-  texts(t.title, t.location, t.summary, ...t.regions.flatMap(r => [r.name, r.country.name]), ...t.countries.map(c => c.name));
+  texts(t.title, tastingNumber(t), t.number?.toString(), t.location, t.summary, ...t.regions.flatMap(r => [r.name, r.country.name]), ...t.countries.map(c => c.name));
 
 export const tastingFilterGroups: FilterGroup<TastingView>[] = [
   { key: 'year', label: 'Year', values: t => [{ value: formatYear(t.date), label: formatYear(t.date) }], compare: byValueDescending },
@@ -20,6 +22,7 @@ export const tastingSorts = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'title', label: 'Title A–Z' },
+  ...addedSorts,
 ] as const;
 
 export const tastingViews = [
@@ -33,6 +36,7 @@ const titleCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: tr
 
 /** By date, or by title with numbers in their natural order ("#2" before "#11"); the input stays as it is. */
 export function sortTastings(tastings: TastingView[], sort: TastingSort): TastingView[] {
+  if (isAddedSort(sort)) return sortByAdded(tastings, sort, t => t.title);
   const byDate = (a: TastingView, b: TastingView) => Date.parse(a.date) - Date.parse(b.date);
   const compare: Record<TastingSort, (a: TastingView, b: TastingView) => number> = {
     newest: (a, b) => byDate(b, a),

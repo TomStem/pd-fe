@@ -1,7 +1,6 @@
 <script setup lang="ts">
-const props = defineProps<{ distillery: DistilleryView; priority?: boolean }>();
+const props = withDefaults(defineProps<{ distillery: DistilleryView; priority?: boolean; showCompany?: boolean }>(), { priority: false, showCompany: true });
 
-const place = computed(() => [props.distillery.region?.name, props.distillery.country.name].filter(Boolean).join(' · '));
 const facts = computed(() => [props.distillery.town, props.distillery.founded].filter(Boolean));
 </script>
 
@@ -19,7 +18,10 @@ const facts = computed(() => [props.distillery.town, props.distillery.founded].f
     />
     <div class="flex flex-1 flex-col p-4">
       <p class="label-mono text-sherry">
-        {{ place }}
+        <PlaceLinks
+          :region="distillery.region"
+          :country="distillery.country"
+        />
       </p>
       <h3 class="mt-1 text-lg font-bold">
         <NuxtLink
@@ -34,6 +36,12 @@ const facts = computed(() => [props.distillery.town, props.distillery.founded].f
         class="mt-1 text-sm text-smoke"
       >
         {{ distillery.summary }}
+      </p>
+      <p
+        v-if="showCompany && distillery.company"
+        class="mt-1 truncate text-sm text-smoke"
+      >
+        <CompanyLink :company="distillery.company" />
       </p>
       <p
         v-if="facts.length"

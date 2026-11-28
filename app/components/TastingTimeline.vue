@@ -35,7 +35,7 @@ const placesOf = (tasting: TastingView) => tastingPlaces(tasting);
           <article class="card flex gap-3 p-3 sm:gap-4">
             <CoverImage
               :src="tasting.image"
-              :alt="tasting.title"
+              :alt="tastingHeading(tasting)"
               height-class="aspect-[3/2]"
               :image-width="400"
               :image-height="267"
@@ -47,7 +47,7 @@ const placesOf = (tasting: TastingView) => tastingPlaces(tasting);
             </CoverImage>
             <div class="min-w-0 flex-1">
               <p class="label-mono text-sherry">
-                <time :datetime="tasting.date">{{ formatDayMonth(tasting.date) }} · {{ formatTime(tasting.date) }}</time>
+                <TastingNumber :tasting="tasting" /><time :datetime="tasting.date">{{ formatDayMonth(tasting.date) }} · {{ formatTime(tasting.date) }}</time>
               </p>
               <h3 class="mt-1 text-lg font-bold">
                 <NuxtLink
@@ -71,9 +71,13 @@ const placesOf = (tasting: TastingView) => tastingPlaces(tasting);
                 <li
                   v-for="place in placesOf(tasting).slice(0, MAX_PLACES)"
                   :key="place.key"
-                  class="dram"
                 >
-                  {{ place.label }}
+                  <NuxtLink
+                    :to="place.to"
+                    class="dram relative z-10 transition-colors hover:bg-amber/40 hover:underline"
+                  >
+                    {{ place.label }}
+                  </NuxtLink>
                 </li>
                 <li
                   v-if="placesOf(tasting).length > MAX_PLACES"

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { facetGroups, filterItems, parseSelection, searchItems } from '../app/utils/facetFilters';
 import { ageBucket, ratingBuckets, sortWhiskies, whiskyFilterGroups, whiskySearchText, whiskySorts } from '../app/utils/whiskyFilters';
-import { caskLabel, moreFromTitle, whiskyLabel } from '../app/utils/whiskyLabels';
+import { caskLabel, moreFromTitle, whiskyLabel, whiskyLabelPath } from '../app/utils/whiskyLabels';
 
 const whisky = (name: string, extra: Partial<WhiskyView> = {}) =>
   ({
-    slug: name.toLowerCase().replace(/ /g, '-'), name, isNas: false, casks: [], distilleries: [{ slug: 'd1', name: 'Distillery One' }], isBlend: false, countries: [], regions: [], reviewCount: 0, ...extra,
+    slug: name.toLowerCase().replace(/ /g, '-'), name, isNas: false, casks: [], caskFinish: [], distilleries: [{ slug: 'd1', name: 'Distillery One' }], isBlend: false, countries: [], regions: [], reviewCount: 0, ...extra,
   }) as WhiskyView;
 
 const scotland = { slug: 'scotland', name: 'Scotland', flag: undefined };
@@ -54,6 +54,21 @@ describe('whisky filter groups', () => {
   it('merges casks that differ only in case and matches any selected cask', () => {
     expect(options('cask')).toEqual([['American oak', 2], ['Bourbon', 3], ['Hogshead', 1], ['Oloroso sherry', 1]]);
     expect(names({ cask: ['oloroso-sherry', 'hogshead'] })).toEqual(['Ardbeg 5', 'Oban 14']);
+  });
+
+  it('offers the cask finish as its own group, merging case and hiding it with fewer than two options', () => {
+    const finished = [
+      { ...whiskies[0]!, caskFinish: ['PX sherry'] },
+      { ...whiskies[1]!, caskFinish: ['px SHERRY', 'Port'] },
+      ...whiskies.slice(2),
+    ];
+    const group = facetGroups(finished, whiskyFilterGroups).find(g => g.key === 'cask-finish');
+    expect(group).toMatchObject({ label: 'Cask finish' });
+    expect(group!.options.map(o => [o.label, o.count])).toEqual([['Port', 1], ['PX sherry', 2]]);
+    expect(filterItems(finished, whiskyFilterGroups, { 'cask-finish': ['port'] }).map(w => w.name)).toEqual(['Jura 10']);
+    expect(options('cask-finish')).toBeUndefined();
+    const single = [{ ...whiskies[0]!, caskFinish: ['Port'] }, ...whiskies.slice(1)];
+    expect(facetGroups(single, whiskyFilterGroups).map(g => g.key)).not.toContain('cask-finish');
   });
 
   it('drops a trailing "distillery" from filter labels but keeps the slug and the rest of the name', () => {
@@ -107,8 +122,10 @@ describe('sorting whiskies', () => {
 });
 
 describe('whisky search text', () => {
-  it('covers name, distillery, region, country and casks', () => {
+  it('covers name, brand, distillery, region, country, casks and cask finish', () => {
     expect(whiskySearchText(whiskies[0]!)).toEqual(['Ardbeg 5', 'Ardbeg', 'Islay', 'Scotland', 'Bourbon', 'Oloroso Sherry']);
+    expect(whiskySearchText({ ...whiskies[0]!, caskFinish: ['Port'], brand: { slug: 'x', name: 'Brandy' } })).toEqual(['Ardbeg 5', 'Brandy', 'Ardbeg', 'Islay', 'Scotland', 'Bourbon', 'Oloroso Sherry', 'Port']);
+    expect(whiskySearchText({ ...whiskies[5]!, description: '<p>Smoky &amp; <b>sweet</b></p>' })).toEqual(['Mystery', 'Distillery One', 'Smoky & sweet']);
     expect(whiskySearchText(whiskies[5]!)).toEqual(['Mystery', 'Distillery One']);
   });
 });
@@ -117,11 +134,13 @@ describe('blends', () => {
   const ardbeg = { slug: 'ardbeg', name: 'Ardbeg' };
   const jura = { slug: 'jura', name: 'Jura' };
   const oban = { slug: 'oban', name: 'Oban' };
+  const foggyQuay = { slug: 'foggy-quay', name: 'Foggy Quay' };
+  const saltOak = { slug: 'salt-oak', name: 'Salt & Oak' };
   const ireland = { slug: 'ireland', name: 'Ireland', flag: undefined };
   const antrim = { slug: 'antrim', name: 'Antrim', country: ireland };
   const mixed = [
     whisky('Ardbeg 5', { distilleries: [ardbeg], countries: [scotland], regions: [islay] }),
-    whisky('Harbour', { distilleries: [ardbeg, jura, oban], isBlend: true, brand: 'Foggy Quay', countries: [scotland, ireland], regions: [islay, antrim] }),
+    whisky('Harbour', { distilleries: [ardbeg, jura, oban], isBlend: true, brand: foggyQuay, countries: [scotland, ireland], regions: [islay, antrim] }),
     whisky('Nameless', { distilleries: [jura, oban], isBlend: true, countries: [scotland] }),
   ];
   const groups = facetGroups(mixed, whiskyFilterGroups);
@@ -136,7 +155,7 @@ describe('blends', () => {
 
   it('offers brands only when at least two differ', () => {
     expect(optionsOf('brand')).toBeUndefined();
-    const other = whisky('Other', { brand: 'Salt & Oak' });
+    const other = whisky('Other', { brand: saltOak });
     const branded = [...mixed, other];
     expect(facetGroups(branded, whiskyFilterGroups).find(g => g.key === 'brand')?.options.map(o => o.value)).toEqual(['foggy-quay', 'salt-oak']);
     expect(filterItems(branded, whiskyFilterGroups, { brand: ['salt-oak'] }).map(w => w.name)).toEqual(['Other']);
@@ -161,14 +180,20 @@ describe('blends', () => {
     expect(whiskyLabel(mixed[1]!)).toBe('Foggy Quay');
     expect(whiskyLabel(mixed[0]!)).toBe('Ardbeg');
     expect(whiskyLabel(mixed[2]!)).toBe('2 distilleries');
-    expect(whiskyLabel({ brand: 'Salt & Oak', distilleries: [ardbeg] })).toBe('Salt & Oak');
+    expect(whiskyLabel({ brand: saltOak, distilleries: [ardbeg] })).toBe('Salt & Oak');
+  });
+
+  it('links the label to the brand, else the single distillery, else nothing', () => {
+    expect(whiskyLabelPath({ brand: foggyQuay, distilleries: [ardbeg] })).toBe(`/brands/${foggyQuay.slug}`);
+    expect(whiskyLabelPath({ brand: undefined, distilleries: [ardbeg] })).toBe(`/distilleries/${ardbeg.slug}`);
+    expect(whiskyLabelPath({ brand: undefined, distilleries: [ardbeg, ardbeg] })).toBeUndefined();
   });
 
   it('titles the other bottles after the brand they share, else the distillery or distilleries', () => {
-    expect(moreFromTitle(mixed[1]!, [{ brand: 'foggy quay' }])).toBe('More from Foggy Quay');
+    expect(moreFromTitle(mixed[1]!, [{ brand: foggyQuay }])).toBe('More from Foggy Quay');
     expect(moreFromTitle(mixed[1]!, [{ brand: undefined }])).toBe('More from these distilleries');
     expect(moreFromTitle(mixed[0]!, [{ brand: undefined }])).toBe('More from Ardbeg');
-    expect(moreFromTitle({ brand: 'Salt & Oak', distilleries: [ardbeg] }, [{ brand: undefined }])).toBe('More from Ardbeg');
+    expect(moreFromTitle({ brand: saltOak, distilleries: [ardbeg] }, [{ brand: undefined }])).toBe('More from Ardbeg');
   });
 });
 

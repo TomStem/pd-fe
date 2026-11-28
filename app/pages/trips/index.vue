@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const trips = await useContentFetch<TripView[]>('/api/trips');
+useSectionTrail();
 usePageSeo({ title: 'Whisky trips', description: 'Reports of the multi-day whisky trips of Pour Decisions: distilleries, day-by-day reports and photos.' });
 </script>
 
